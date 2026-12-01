@@ -12,6 +12,8 @@ import '../../../models/communication_request.dart';
 import '../../communication/application/communication_service.dart';
 import '../../communication/application/requests_providers.dart';
 import '../../communication/domain/support_suggestions.dart';
+import '../../classes/application/classes_providers.dart';
+import '../../environment/presentation/environment_widgets.dart';
 import '../../../core/widgets/visuals.dart';
 import 'widgets/child_guard.dart';
 
@@ -64,17 +66,50 @@ class _DetailBody extends ConsumerStatefulWidget {
 class _DetailBodyState extends ConsumerState<_DetailBody> {
   bool _busy = false;
   bool _markedSeen = false;
+  bool _contextTried = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _markSeen());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _markSeen();
+      _attachEnvironment();
+    });
   }
 
   @override
   void didUpdateWidget(covariant _DetailBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     _markSeen();
+    _attachEnvironment();
+  }
+
+  /// Si quien abre es docente de una clase del niño con sensor, guarda en la
+  /// solicitud las condiciones del aula medidas cerca de cuando se recibió.
+  /// Va aparte de la atención: nunca la retrasa ni la bloquea.
+  Future<void> _attachEnvironment() async {
+    final r = widget.request;
+    if (_contextTried ||
+        r.environment != null ||
+        r.delivery == DeliveryStatus.pendingSync ||
+        r.deliveredAt == null) {
+      return;
+    }
+    final user = ref.read(currentUserProvider);
+    final mine = ref.read(classesProvider).value ?? const [];
+    final classIds = [
+      for (final c in mine)
+        if (widget.child.classIds.contains(c.id)) c.id,
+    ];
+    if (user == null || classIds.isEmpty) return;
+    _contextTried = true;
+    try {
+      await ref
+          .read(environmentRepositoryProvider)
+          .attachContext(request: r, classIds: classIds, actor: user);
+    } catch (_) {
+      // Sin datos o sin red: se muestra "Sin datos ambientales disponibles".
+    }
   }
 
   /// Abrir el detalle marca la solicitud como "Vista".
@@ -334,6 +369,11 @@ class _DetailBodyState extends ConsumerState<_DetailBody> {
           )
         else ...[
           const SizedBox(height: 8),
+          RequestEnvironmentCard(
+            environment: r.environment,
+            requestTime: r.deliveredAt ?? r.createdAt,
+          ),
+          const SizedBox(height: 8),
           _SupportFollowUp(
             request: r,
             onRegister: r.status.index >= RequestStatus.attending.index
@@ -524,7 +564,7 @@ class _SupportFollowUp extends ConsumerWidget {
                 Expanded(
                   child: _InfoRow(
                     'El alumno dice',
-                    feedback?.label ?? 'Aún sin valoración',
+                    feedback?.label ?? 'Sin valoración',
                   ),
                 ),
               ],
@@ -605,7 +645,8 @@ class _PastSupportSuggestions extends ConsumerWidget {
             const SizedBox(height: 4),
             const Text(
               'Apoyos que se registraron antes cuando comunicó algo parecido, '
-              'y cómo dijo sentirse después.',
+              'y cómo dijo sentirse después. Es un registro, no una '
+              'recomendación clínica: no garantiza que vuelva a servir.',
               style: TextStyle(color: AppColors.inkSoft, fontSize: 13),
             ),
             for (final s in suggestions)

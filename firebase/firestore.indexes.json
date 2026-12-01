@@ -4,24 +4,56 @@
       "collectionGroup": "children",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "memberUids", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "familyId", "order": "ASCENDING" }
+        {
+          "fieldPath": "memberUids",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "familyId",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "children",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "memberUids", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "ownerUid", "order": "ASCENDING" }
+        {
+          "fieldPath": "memberUids",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "ownerUid",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "families",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "adultUids", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "ownerUid", "order": "ASCENDING" }
+        {
+          "fieldPath": "adultUids",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "ownerUid",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "environment_history",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "deviceId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "measuredAt",
+          "order": "ASCENDING"
+        }
       ]
     }
   ],

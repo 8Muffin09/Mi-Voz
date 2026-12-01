@@ -60,3 +60,10 @@ firebase-debug.log
 firebase/tests/node_modules/
 firestore-debug.log
 ui-debug.log
+
+# Puente de sensores: configuración y sesión locales (no subir)
+tool/puente/node_modules/
+tool/puente/config.json
+tool/puente/credenciales.json
+tool/puente/pendientes.json
+tool/puente/puente.log*

@@ -26,10 +26,10 @@ versión** de GitHub Releases:
 
 Pasos para cada versión nueva:
 
-1. Sube `version:` en `pubspec.yaml` (por ejemplo `1.0.2+3`).
+1. Sube `version:` en `pubspec.yaml` (por ejemplo `1.0.3+4`).
 2. `powershell -ExecutionPolicy Bypass -File tool\publicar_apk.ps1`
 3. En <https://github.com/8Muffin09/Mi-Voz/releases/new> crea la etiqueta
-   `v1.0.2`, adjunta `build\release\mi-voz-arm64.apk`,
+   `v1.0.3`, adjunta `build\release\mi-voz-arm64.apk`,
    `build\release\mi-voz.apk` y `build\release\SHA256SUMS.txt`, y publica.
 4. Si cambiaste la página: `flutter build web` y
    `firebase deploy --only hosting --project mi-voz-fc416`.

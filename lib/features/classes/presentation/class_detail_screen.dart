@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../environment/presentation/environment_widgets.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -119,6 +122,9 @@ class ClassDetailScreen extends ConsumerWidget {
                   type: InviteTargetType.classroom,
                   targetId: classroom.id,
                 ),
+              // Ambiente del aula (sensores opcionales; requieren la nube).
+              if (!classroom.archived && ref.watch(isFirebaseModeProvider))
+                SensorSettingsSection(classroom: classroom, canManage: owner),
               SectionHeader(
                 'Alumnos',
                 subtitle: '${students.length} alumno(s)',

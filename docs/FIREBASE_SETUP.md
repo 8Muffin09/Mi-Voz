@@ -88,29 +88,25 @@ el envío real por FCM **no se ha probado en teléfonos**.
 | Authentication (correo/contraseña) | Cuentas de adultos | Spark (gratis) |
 | Cloud Firestore | Perfiles, solicitudes, historial, pasaporte, estrategias | Spark (gratis, con cuotas) |
 | Cloud Messaging (FCM) | Entrega de notificaciones | Gratis |
-| **Cloud Functions** | Invitaciones a clases y familias (validación en el servidor), envío seguro de notificaciones push (solicitudes de los niños y solicitudes por aprobar) y limpieza | **Blaze (requiere facturación)** |
-| **Cloud Storage** | Fotos de pictogramas propios y fotos de perfil (opcionales) | **Blaze** para buckets nuevos |
+| Invitaciones y sensores del aula | Transacciones de la app validadas por `firestore.rules` | Spark (gratis) |
+| **Cloud Functions** (opcional) | Envío de notificaciones push con la app cerrada y limpieza | **Blaze (requiere facturación)** |
+| **Cloud Storage** (opcional) | Fotos de pictogramas propios y fotos de perfil | **Blaze** para buckets nuevos |
 
-Sin Blaze la app funciona en la nube (cuentas, datos compartidos, historial),
-pero **no se pueden generar ni canjear invitaciones** (las validan las
-funciones `createInvitation`, `previewInvitation`, `redeemInvitation`,
-`reviewJoinRequest` y `revokeInvitation`), **no se envían notificaciones
-push** (la solicitud se queda en "Notificación en proceso") y no se pueden
-subir fotos de pictogramas ni de perfil (los pictogramas y avatares con emoji
-sí funcionan). Blaze tiene un nivel gratuito amplio; configura una alerta de
-presupuesto en Google Cloud.
+Sin Blaze la app funciona en la nube: cuentas, invitaciones, solicitudes,
+historial, pasaporte y ambiente del aula. Lo que **no** hay sin Blaze: avisos
+push con la app cerrada (con la app abierta las solicitudes llegan en tiempo
+real) y subida de fotos (los pictogramas y avatares ilustrados sí
+funcionan). No se activó ningún servicio de pago: es una decisión tuya.
 
-> **Estado de verificación (23/11/2026):** las reglas y las Cloud Functions
-> se probaron contra los **emuladores** de Firebase (14 recorridos entre
-> "dispositivos" independientes, todos aprobados: ver
-> `docs/PRUEBAS_Y_RESULTADOS.md`). **No se han desplegado ni probado contra
-> un proyecto real ni en teléfonos.** Para la demostración en dos teléfonos
-> sigue `docs/DEMO_DOS_TELEFONOS.md`.
-
-> **Para vincular dos teléfonos hace falta Blaze**: los códigos de
-> invitación los generan y validan Cloud Functions. Sin ellas, "Generar
-> código" falla con un error de conexión. No se activó ningún servicio de
-> pago: es una decisión tuya.
+> **Estado de verificación (30/11/2026):** reglas probadas contra los
+> **emuladores** (36 recorridos aprobados, `docs/evidencias/emuladores.txt`).
+> Las reglas de esta entrega (sensores, contexto ambiental) **no se han
+> desplegado**: ver los comandos en `docs/PUBLICACION.md`.
+>
+> `storage.rules` apunta a la base `mivoz`
+> (`/databases/mivoz/documents/...`). Falta comprobar en un proyecto real que
+> las reglas de Storage admiten consultas a una base con nombre; si no, las
+> subidas de fotos se rechazan (falla cerrado, no abierto).
 
 ### Correo verificado (lo exige el servidor)
 
@@ -118,7 +114,8 @@ presupuesto en Google Cloud.
 |---|---|---|
 | Crear la cuenta, iniciar sesión, leer su perfil | Permitido | — |
 | Crear clase, familia o perfil infantil | Rechazado | `firestore.rules` → `verified()` |
-| Generar, consultar, canjear o aprobar invitaciones | Rechazado (`emailNotVerified`) | `functions/invitations.js` → `requireVerified` |
+| Generar, consultar, canjear o aprobar invitaciones | Rechazado | `firestore.rules` → `verified()` |
+| Vincular un sensor a una clase | Rechazado | `firestore.rules` → `verified()` |
 
 La app muestra "Revisa tu correo" hasta que el token del servidor diga
 `email_verified`. El botón "Ya confirmé" recarga el usuario y pide un token
@@ -225,7 +222,7 @@ classes/{classId}                         nombre, descripción, ownerUid, teache
 group_invitations/{code}                  invitación a una familia o clase: tipo, destino,
                                           ownerUid, caducidad, usos/máximo, revocada,
                                           requiere aprobación, rol (solo la escriben funciones)
-join_requests/{id}                        solicitud pendiente de aprobación (solo funciones)
+join_requests/{id}                        solicitud pendiente de aprobación (se crea al canjear; la resuelve quien administra)
 rate_limits/{uid}                         intentos fallidos de código (solo funciones)
 invitations/{code}                        heredada: solo lectura y borrado
 notification_tokens/{token}               uid del adulto, modo niño
@@ -256,13 +253,13 @@ funcionen sin internet desde la primera ejecución; lo personalizable por niño
   solo ve a los alumnos a los que se vinculó con un código.
 - `users/{uid}` solo lo lee y escribe su dueño, con campos y tamaños
   validados. Las "experiencias" (familia/docente) no dan acceso a ningún niño.
-- Las invitaciones (`group_invitations`, `join_requests`, `rate_limits`) solo
-  las escriben las Cloud Functions; el cliente no puede crearlas, canjearlas
-  ni aprobarlas escribiendo en Firestore. Las funciones comprueban: correo
-  verificado y propiedad del grupo al generar; caducidad (48 h o 7 días),
-  revocación y límite de usos (1, 5 o 30) al canjear; duplicados; que solo un
-  adulto de la familia del niño lo vincule con una clase; y 5 códigos
-  incorrectos en 15 minutos bloquean 15 minutos.
+- Las invitaciones (`group_invitations`, `join_requests`) se escriben con
+  transacciones de la app que las reglas validan con la hora del servidor
+  (`request.time`): correo verificado y propiedad del grupo al generar;
+  caducidad (48 h o 7 días), revocación y límite de usos (1, 5 o 30) al
+  canjear; una solicitud por adulto, grupo y niño (id determinista); toda
+  unión requiere aprobación de quien administra el grupo; no se pueden
+  listar invitaciones. Detalle en `docs/REGLAS_Y_PERMISOS.md`.
 - El QR solo contiene `mivoz://invite?code=XXXXXXXX`: ningún dato del niño ni
   credenciales, y no inicia sesión.
 - Al unirse con un código, el vínculo queda siempre como `caregiver` con el

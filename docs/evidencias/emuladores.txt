@@ -1,27 +1,275 @@
-# Pruebas contra emuladores de Firebase (Auth y Firestore 'mivoz'; sin Cloud Functions)
-# Fecha: 2026-11-27T00:07Z · firebase-tools 14.27.0 · Node v22.23.5
-# Proyecto: demo-mivoz (emulado, sin conexión a un proyecto real)
+Ejecutado: 30/11/2026 21:05 · Node v22.23.5 · firebase-tools 14.27.0 · proyecto ficticio demo-mivoz (sin conexión a servicios reales)
+i  emulators: Starting emulators: auth, firestore
+i  emulators: Detected demo project ID "demo-mivoz", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+i  firestore: Firestore Emulator logging to firestore-debug.log
++  firestore: Firestore Emulator UI websocket is running on 9150.
+i  Running script: node --test --test-concurrency=1 --test-reporter=tap firebase/tests/flows.test.mjs firebase/tests/child_status.test.mjs firebase/tests/sensors.test.mjs tool/puente/test/emulator.test.mjs
+TAP version 13
+# Subtest: en atención: "¡Ana va en camino!" con lo que comunicó
 ok 1 - en atención: "¡Ana va en camino!" con lo que comunicó
+  ---
+  duration_ms: 3.345
+  type: 'test'
+  ...
+# Subtest: vista y resuelta también avisan
 ok 2 - vista y resuelta también avisan
+  ---
+  duration_ms: 0.4319
+  type: 'test'
+  ...
+# Subtest: sin nombre del adulto usa "Tu adulto"
 ok 3 - sin nombre del adulto usa "Tu adulto"
+  ---
+  duration_ms: 0.292
+  type: 'test'
+  ...
+# Subtest: no avisa si el estado no avanza, si solo cambió la valoración o si es importada
 ok 4 - no avisa si el estado no avanza, si solo cambió la valoración o si es importada
+  ---
+  duration_ms: 0.2833
+  type: 'test'
+  ...
+# Subtest: 1. Registro de adulto: cuenta y perfil asociado al uid, sin contraseña
 ok 5 - 1. Registro de adulto: cuenta y perfil asociado al uid, sin contraseña
+  ---
+  duration_ms: 5612.4321
+  type: 'test'
+  ...
+# Subtest: 1b. Reintentar el registro no duplica la cuenta ni el perfil
 ok 6 - 1b. Reintentar el registro no duplica la cuenta ni el perfil
+  ---
+  duration_ms: 164.653
+  type: 'test'
+  ...
+# Subtest: 2. Verificación de correo: se envía, "Ya confirmé" no basta y el servidor la exige
 ok 7 - 2. Verificación de correo: se envía, "Ya confirmé" no basta y el servidor la exige
+  ---
+  duration_ms: 324.7309
+  type: 'test'
+  ...
+# Subtest: 3 y 12. Otro dispositivo (o la app reabierta) recupera perfil y datos autorizados
 ok 8 - 3 y 12. Otro dispositivo (o la app reabierta) recupera perfil y datos autorizados
+  ---
+  duration_ms: 337.9557
+  type: 'test'
+  ...
+# Subtest: 4. Recuperación de contraseña por correo
 ok 9 - 4. Recuperación de contraseña por correo
+  ---
+  duration_ms: 93.9161
+  type: 'test'
+  ...
+# Subtest: 5 y 6. Invitación de familia: creada en un teléfono, canjeada en otro y aprobada
 ok 10 - 5 y 6. Invitación de familia: creada en un teléfono, canjeada en otro y aprobada
+  ---
+  duration_ms: 1217.4115
+  type: 'test'
+  ...
+# Subtest: 7. Código incorrecto, vencido, revocado o sin usos
 ok 11 - 7. Código incorrecto, vencido, revocado o sin usos
+  ---
+  duration_ms: 1197.5374
+  type: 'test'
+  ...
+#   segments {
+#     simple: "databases"
+#   }
+#   segments {
+#     simple: "mivoz"
+#   }
+#   segments {
+#     simple: "documents"
+#   }
+#   segments {
+#     simple: "join_requests"
+#   }
+#   segments {
+#     simple: "null"
+#   }
+# }
+# ]. for 'update' @ L656
+# Subtest: 7b. No se pueden listar ni fabricar invitaciones ni gastar usos sin solicitud
 ok 12 - 7b. No se pueden listar ni fabricar invitaciones ni gastar usos sin solicitud
+  ---
+  duration_ms: 425.9868
+  type: 'test'
+  ...
+# Subtest: 7c. Dos canjes simultáneos del último uso: solo uno entra
 ok 13 - 7c. Dos canjes simultáneos del último uso: solo uno entra
+  ---
+  duration_ms: 545.834
+  type: 'test'
+  ...
+# Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'update' @ L208, false for 'update' @ L208
+# Subtest: 8. Aprobación pendiente sin acceso anticipado; nadie se aprueba a sí mismo
 ok 14 - 8. Aprobación pendiente sin acceso anticipado; nadie se aprueba a sí mismo
+  ---
+  duration_ms: 558.2126
+  type: 'test'
+  ...
+# Subtest: 8b. Rechazar no da acceso; se puede volver a pedir con otro uso
 ok 15 - 8b. Rechazar no da acceso; se puede volver a pedir con otro uso
+  ---
+  duration_ms: 512.0948
+  type: 'test'
+  ...
+# Subtest: 9, 10, 11 y 16. Solicitud del alumno: llega, se atiende, se valora y no se duplica
 ok 16 - 9, 10, 11 y 16. Solicitud del alumno: llega, se atiende, se valora y no se duplica
+  ---
+  duration_ms: 991.9784
+  type: 'test'
+  ...
+# Subtest: 13. Cambio de cuenta en el mismo teléfono: sin acceso a los datos anteriores
 ok 17 - 13. Cambio de cuenta en el mismo teléfono: sin acceso a los datos anteriores
+  ---
+  duration_ms: 199.0807
+  type: 'test'
+  ...
+# Unable to evaluate the expression as the maximum of 1000 expressions to evaluate has been reached. for 'update' @ L208, Property lastClassChange is undefined on object. for 'update' @ L208
+# Subtest: 14. Accesos y cambios no autorizados se rechazan
 ok 18 - 14. Accesos y cambios no autorizados se rechazan
+  ---
+  duration_ms: 484.1692
+  type: 'test'
+  ...
+# Subtest: 15. Revocar una vinculación retira el acceso
 ok 19 - 15. Revocar una vinculación retira el acceso
+  ---
+  duration_ms: 825.188
+  type: 'test'
+  ...
+# Subtest: 8c. Un niño que ya está en otra clase de la docente se agrega a la nueva
 ok 20 - 8c. Un niño que ya está en otra clase de la docente se agrega a la nueva
-# tests 20
-# pass 20
+  ---
+  duration_ms: 590.4982
+  type: 'test'
+  ...
+# Subtest: S1. Emparejar y asignar: solo quien administra la clase y con código vigente
+ok 21 - S1. Emparejar y asignar: solo quien administra la clase y con código vigente
+  ---
+  duration_ms: 739.1115
+  type: 'test'
+  ...
+# Subtest: S2. Lecturas válidas: el puente publica y la docente las ve
+ok 22 - S2. Lecturas válidas: el puente publica y la docente las ve
+  ---
+  duration_ms: 280.4021
+  type: 'test'
+  ...
+# Subtest: S3. Lecturas inválidas se rechazan en el servidor
+ok 23 - S3. Lecturas inválidas se rechazan en el servidor
+  ---
+  duration_ms: 299.4681
+  type: 'test'
+  ...
+#   segments {
+#     simple: "databases"
+#   }
+#   segments {
+#     simple: "mivoz"
+#   }
+#   segments {
+#     simple: "documents"
+#   }
+#   segments {
+#     simple: "sensor_devices"
+#   }
+#   segments {
+#     simple: "disp_k5xjnhb8"
+#   }
+# }
+# ]. for 'create' @ L901
+# Subtest: S4. Un puente no publica en otra clase ni con otro sensor; desvincular corta la publicación
+ok 24 - S4. Un puente no publica en otra clase ni con otro sensor; desvincular corta la publicación
+  ---
+  duration_ms: 411.0735
+  type: 'test'
+  ...
+# Subtest: S5. Reenviar la misma ventana no duplica el historial
+ok 25 - S5. Reenviar la misma ventana no duplica el historial
+  ---
+  duration_ms: 213.4685
+  type: 'test'
+  ...
+# Subtest: S6. Nadie ajeno consulta el ambiente de otra clase
+ok 26 - S6. Nadie ajeno consulta el ambiente de otra clase
+  ---
+  duration_ms: 333.416
+  type: 'test'
+  ...
+# Subtest: S7. Contexto en la solicitud: copia exacta de un resumen cercano, una sola vez
+ok 27 - S7. Contexto en la solicitud: copia exacta de un resumen cercano, una sola vez
+  ---
+  duration_ms: 635.5282
+  type: 'test'
+  ...
+# Subtest: S8. Iluminación: docentes de la clase la piden y solo el puente informa lo aplicado
+ok 28 - S8. Iluminación: docentes de la clase la piden y solo el puente informa lo aplicado
+  ---
+  duration_ms: 465.0231
+  type: 'test'
+  ...
+# Subtest: P1. Emparejar, publicar y que la docente vea la lectura
+ok 29 - P1. Emparejar, publicar y que la docente vea la lectura
+  ---
+  duration_ms: 710.8102
+  type: 'test'
+  ...
+# Subtest: P2. Reenviar la misma ventana no duplica
+ok 30 - P2. Reenviar la misma ventana no duplica
+  ---
+  duration_ms: 334.9441
+  type: 'test'
+  ...
+# Subtest: P3. Lectura inválida: el servidor la rechaza
+ok 31 - P3. Lectura inválida: el servidor la rechaza
+  ---
+  duration_ms: 201.1582
+  type: 'test'
+  ...
+# Subtest: P4. Sin internet: error de red, queda en cola y se envía al volver
+ok 32 - P4. Sin internet: error de red, queda en cola y se envía al volver
+  ---
+  duration_ms: 230.1478
+  type: 'test'
+  ...
+# Subtest: P5. Retención: el puente borra su historial antiguo
+ok 33 - P5. Retención: el puente borra su historial antiguo
+  ---
+  duration_ms: 307.3067
+  type: 'test'
+  ...
+# Subtest: P6. Desvincular: el puente deja de poder publicar
+ok 34 - P6. Desvincular: el puente deja de poder publicar
+  ---
+  duration_ms: 278.7311
+  type: 'test'
+  ...
+# Subtest: P7. Otra cuenta (otro puente) no puede publicar en esa clase
+ok 35 - P7. Otra cuenta (otro puente) no puede publicar en esa clase
+  ---
+  duration_ms: 212.1783
+  type: 'test'
+  ...
+# Subtest: P8. Iluminación: el puente lee lo pedido e informa lo aplicado
+ok 36 - P8. Iluminación: el puente lee lo pedido e informa lo aplicado
+  ---
+  duration_ms: 260.0408
+  type: 'test'
+  ...
+1..36
+# tests 36
+# suites 0
+# pass 36
 # fail 0
-# duration_ms 10877.9299
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 23703.3278
++  Script exited successfully (code 0)
+i  emulators: Shutting down emulators.
+i  firestore: Stopping Firestore Emulator
+!  Firestore Emulator has exited upon receiving signal: SIGINT
+i  auth: Stopping Authentication Emulator
+i  hub: Stopping emulator hub
+i  logging: Stopping Logging Emulator

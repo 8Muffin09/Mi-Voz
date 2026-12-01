@@ -1,0 +1,3 @@
+Ejecutado: 30/11/2026 · Flutter 3.47.7 · Windows 11
+flutter test (suite completa)
+00:35 +230 ~3: All tests passed!

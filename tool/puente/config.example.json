@@ -1,0 +1,12 @@
+{
+  "projectId": "mi-voz-fc416",
+  "apiKey": "AIzaSyCszuJzOkjbaRTva5h5kerwtQdQzcHXMog",
+  "databaseId": "mivoz",
+  "puerto": "auto",
+  "baudios": 115200,
+  "intervaloPublicacionSegundos": 60,
+  "sonidoEscalaCompleta": 600,
+  "retencionDias": 7,
+  "intervaloLuzSegundos": 15,
+  "etiqueta": "Computadora del aula"
+}

@@ -1,4 +1,5 @@
 import '../core/utils/json_utils.dart';
+import 'environment_reading.dart';
 
 /// Estado de atención de la solicitud (lo cambian los adultos).
 enum RequestStatus {
@@ -27,7 +28,7 @@ enum SupportFeedback {
   better('Me siento mejor', 'me_siento_feliz'),
   same('Me siento igual', 'me_siento_tranquilo'),
   worse('Me siento peor', 'me_siento_triste'),
-  none('Sin respuesta / No evaluado', 'necesito_hablar');
+  none('Prefirió no responder', 'necesito_hablar');
 
   const SupportFeedback(this.label, this.symbol);
   final String label;
@@ -117,6 +118,7 @@ class CommunicationRequest {
     this.supportAt,
     this.childFeedback,
     this.childFeedbackAt,
+    this.environment,
     this.delivery = DeliveryStatus.pendingSync,
     this.deliveredAt,
     this.notification = NotificationStatus.pending,
@@ -161,6 +163,10 @@ class CommunicationRequest {
   /// Valoración del alumno (`null` = todavía no se le preguntó).
   final SupportFeedback? childFeedback;
   final DateTime? childFeedbackAt;
+
+  /// Condiciones del aula cerca de la hora de la solicitud (copia con
+  /// referencia; `null` = sin datos ambientales disponibles).
+  final RequestEnvironment? environment;
 
   // Estos campos no se guardan desde el cliente: los calcula la app
   // (entrega) o el backend (notificación).
@@ -235,6 +241,7 @@ class CommunicationRequest {
     supportAt: supportAt ?? this.supportAt,
     childFeedback: childFeedback ?? this.childFeedback,
     childFeedbackAt: childFeedbackAt ?? this.childFeedbackAt,
+    environment: environment,
     delivery: delivery ?? this.delivery,
     deliveredAt: deliveredAt ?? this.deliveredAt,
     notification: notification ?? this.notification,
@@ -335,6 +342,7 @@ class CommunicationRequest {
               SupportFeedback.none,
             ),
       childFeedbackAt: parseDate(map['childFeedbackAt']),
+      environment: RequestEnvironment.fromMap(map['environment']),
       delivery:
           delivery ??
           enumByName(

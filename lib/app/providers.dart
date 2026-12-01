@@ -24,6 +24,7 @@ import '../features/classes/data/firebase_classes_repository.dart';
 import '../features/communication/data/demo_requests_repository.dart';
 import '../features/communication/data/firebase_requests_repository.dart';
 import '../features/communication/data/requests_repository.dart';
+import '../features/environment/data/environment_repository.dart';
 import '../features/families/data/demo_families_repository.dart';
 import '../features/families/data/families_repository.dart';
 import '../features/families/data/firebase_families_repository.dart';
@@ -231,6 +232,15 @@ final strategiesRepositoryProvider = Provider<StrategiesRepository>((ref) {
     return FirebaseStrategiesRepository(_mivozFirestore);
   }
   return DemoStrategiesRepository(ref.watch(demoDatabaseProvider));
+});
+
+/// Sensores del aula (Arduino → puente → Firestore). Sin la nube, ninguna
+/// clase tiene sensores.
+final environmentRepositoryProvider = Provider<EnvironmentRepository>((ref) {
+  if (ref.watch(isFirebaseModeProvider)) {
+    return FirebaseEnvironmentRepository(_mivozFirestore);
+  }
+  return const LocalEnvironmentRepository();
 });
 
 final photoStoreProvider = Provider<PhotoStore>((ref) {

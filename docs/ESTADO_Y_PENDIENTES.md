@@ -1,78 +1,72 @@
-# Estado del trabajo (23/11/2026)
+# Estado del trabajo (30/11/2026)
 
-Leyenda: **Terminada** = implementada y aprobada en pruebas automáticas
-(Dart y/o emuladores de Firebase). **Por verificar** = implementada, falta
-probarla en teléfonos con un proyecto real. **Bloqueada** = no puede avanzar
-sin una acción externa. No se indican responsables, fechas ni porcentajes.
+Leyenda: **Implementado y probado (automático)** = aprobado en Dart y/o
+emuladores. **Pendiente de ejecución física** = falta probarlo en teléfonos,
+con el Arduino o contra el proyecto real. **Bloqueado** = necesita una
+acción o un dato externo. No se indican porcentajes de avance.
 
-## Terminadas
+**El proyecto no está terminado**: falta compilar y cargar el firmware, armar
+y probar el hardware,
+desplegar las reglas de esta entrega y probar el recorrido real entre
+dispositivos.
 
-- Registro de adultos con perfil en `users/{uid}` (sin contraseña) y
-  reintento sin duplicar la cuenta.
-- Verificación de correo: pantalla "Revisa tu correo", reenvío con espera de
-  60 s, comprobación real del estado, cierre de sesión; exigida en reglas y
-  funciones.
-- Recuperación de contraseña; mensajes para enlace vencido y sin conexión.
-- Invitaciones: canje atómico (límite de usos, sin solicitudes ni membresías
-  duplicadas), correo verificado obligatorio, normalización de código
-  (`maxLength` corregido), aviso de "solo este dispositivo" en modo local.
-- Solicitudes: estados solo hacia adelante validados en el servidor, firma
-  con uid y hora del servidor, historial inmutable `events/`, doble toque
-  sin duplicar.
-- Seguimiento del apoyo: apoyo brindado (adulto) y valoración del alumno
-  (mejor / igual / peor / sin respuesta) por separado, en la solicitud y en
-  el pasaporte sensorial.
-- Cola sin conexión por cuenta: se conserva al cerrar sesión, no la envía
-  otra cuenta, migración de la cola anterior.
-- Reglas endurecidas: eliminadas las ramas heredadas de unión con códigos
-  antiguos.
-- Pruebas: 206 de Dart y 14 recorridos contra emuladores, todas aprobadas.
+## Implementado y probado (automático)
 
-## Por verificar (necesitan proyecto Firebase y dos teléfonos)
+- Cuentas con verificación de correo; recuperación de contraseña.
+- Invitaciones sin Cloud Functions (plan Spark): vigencia y revocación con
+  hora del servidor, límite de usos, sin solicitudes ni membresías
+  duplicadas, aprobación obligatoria, mensajes distintos por motivo.
+- Solicitudes normales y urgentes (con confirmación), estados solo hacia
+  adelante, sin duplicados, cola sin conexión por cuenta que sobrevive al
+  cierre.
+- Valoración del alumno (mejor / igual / peor / prefirió no responder /
+  "Sin valoración") separada de las notas del adulto; sugerencias de apoyos
+  basadas en el historial real, sin afirmaciones clínicas.
+- Aviso al niño de que su adulto va en camino.
+- Ambiente del aula: modelo de datos, reglas, programa puente (cola,
+  reconexión, sin duplicados, retención, registro sin datos personales),
+  pantalla con vigencia y umbrales configurables, contexto en la solicitud.
+- Iluminación: 6 LED en 3 zonas ajustables desde la app (cualquier docente de
+  la clase), con confirmación del Arduino y estado "en camino / aplicada".
+- Firmware para Arduino Uno con el cableado confirmado (sin compilar aún).
+- Pruebas: 230 Dart, 36 emuladores, 9 unitarias del puente.
 
-- Recorrido completo de `docs/DEMO_DOS_TELEFONOS.md`.
-- Recepción real del correo de verificación y de recuperación en Gmail.
-- Escaneo del QR con la cámara.
-- Notificaciones push con la app cerrada o en segundo plano (FCM + función
-  `notifyOnRequestCreated`). Con la app abierta, la solicitud aparece en la
-  lista en tiempo real (listener de Firestore) aunque no haya push.
-- Funcionamiento en modo avión en un teléfono real.
+## Pendiente de ejecución física
 
-## Bloqueadas
+- Todo el guion F de `docs/PRUEBAS_Y_RESULTADOS.md` (dos teléfonos, puente
+  con Arduino real, correos reales, cámara para QR).
+- Avisos push con la app cerrada (requieren Cloud Functions → Blaze).
 
-| Actividad | Bloqueo | Acción necesaria |
-|---|---|---|
-| Vincular dos teléfonos | No hay proyecto Firebase (`firebase_options.dart` es un marcador) | Crear el proyecto y ejecutar `flutterfire configure` |
-| Códigos de invitación | Ya no dependen de Blaze; falta desplegar las reglas | `firebase deploy --only firestore:rules,firestore:indexes --project mi-voz-fc416` |
-| Avisos con la app cerrada (push) | Requieren Cloud Functions (plan Blaze) | Opcional: activar Blaze y `firebase deploy --only functions` |
-| iOS | Falta Mac con Xcode y clave APNs | — |
-| Windows con nube en producción | Firebase indica que en Windows es solo para desarrollo | Decidir: API REST (propuesta en `docs/PLATAFORMAS.md`) o Windows solo local |
+## Bloqueado (necesita datos o decisiones)
+
+| Actividad | Qué falta |
+|---|---|
+| Firmware | Compilarlo y cargarlo en el Uno con el Arduino IDE y hacer las comprobaciones H1–H8 (`docs/HARDWARE.md`). No se pudo compilar aquí |
+| Reglas e índices de esta entrega en producción | Revisarlos y ejecutar el comando de `docs/PUBLICACION.md` |
+| Versión 1.0.3 descargable | Revisar y publicar el release en GitHub (comandos en `docs/PUBLICACION.md`) |
+| Presupuesto | Precios reales de los componentes (`docs/PRESUPUESTO.md`) |
+| Fotos (Storage) | Requiere Blaze y comprobar las reglas con base `mivoz` |
+| iOS | Mac con Xcode y cuenta de Apple |
+| Windows con nube | Firebase indica que en Windows es solo para desarrollo |
 
 ## Limitaciones conocidas
 
-- El alumno no tiene identidad propia en el servidor: su dispositivo
-  funciona con la sesión del adulto autorizado que activó el perfil ("Entrar
-  al perfil de…"). Las reglas comprueban que ese adulto esté vinculado; las
-  acciones del niño quedan registradas con el uid de ese adulto. El PIN solo
-  protege el panel adulto en el teléfono; no autoriza nada en el servidor.
-  Para usar el perfil en otro teléfono, un adulto vinculado debe iniciar
-  sesión allí y activarlo.
-- Al rechazar una solicitud de unión, el uso del código ya consumido no se
-  devuelve.
-- El bloqueo por códigos incorrectos es por cuenta (5 en 15 minutos); no hay
-  App Check, así que no hay protección por dispositivo.
-
-## Siguiente paso exacto
-
-1. Crear el proyecto Firebase, `flutterfire configure
-   --platforms=android,ios,windows`, desplegar reglas e índices
-   (`docs/FIREBASE_SETUP.md`).
-2. Decidir Blaze; si se activa: `firebase deploy --only functions`.
-3. Compilar el APK y seguir `docs/DEMO_DOS_TELEFONOS.md`, anotando
-   resultados.
-
-Herramientas instaladas en este equipo para las pruebas (fuera del
-proyecto): Node 22 portátil en `C:\Users\Sergi\dev\tools\node-v22.23.5-win-x64`
-y firebase-tools en `C:\Users\Sergi\dev\tools\fbtools`. Para usarlas en
-Git Bash:
-`export PATH="/c/Users/Sergi/dev/tools/node-v22.23.5-win-x64:/c/Users/Sergi/dev/tools/fbtools/node_modules/.bin:$PATH"`.
+- El sonido es un **indicador relativo 0–100**, no decibeles. No se graba
+  ni envía audio.
+- Las mediciones describen el ambiente; no se usan para afirmar el estado
+  de un niño. Los umbrales son orientativos.
+- El Arduino necesita una **computadora encendida** con el puente; los
+  teléfonos no se conectan al Arduino.
+- La iluminación tarda hasta ~15 s en aplicarse (intervalo de consulta del
+  puente) y no cambia si el puente o el Arduino están desconectados. Al
+  reconectar el USB, el Uno se reinicia con los LED apagados y el puente
+  vuelve a aplicar lo pedido. Los LED son una maqueta: no controlan luces
+  reales del aula.
+- Hora de medición = reloj de la PC (las reglas rechazan horas futuras o de
+  hace más de un día; la app muestra también la hora de recepción del
+  servidor).
+- Sin bloqueo por códigos incorrectos en el plan gratuito (ver
+  `docs/REGLAS_Y_PERMISOS.md`).
+- El alumno actúa con la sesión del adulto que activó su perfil.
+- El puente está en Node.js (no Python): es el mismo entorno que la CLI de
+  Firebase y no hizo falta instalar otro lenguaje.

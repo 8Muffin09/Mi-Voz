@@ -1,5 +1,27 @@
 # Compatibilidad por plataforma
 
+## Resumen de la entrega final (30/11/2026)
+
+Separado en tres estados. **Compilado** = se generó el binario en este
+entorno. **Probado** = se ejecutaron pruebas (indica cuáles). **Pendiente** =
+no se ha podido compilar o probar.
+
+| Componente | Compilado | Probado | Pendiente |
+|---|---|---|---|
+| Android (APK 1.0.3) | Sí (`tool/publicar_apk.ps1`) | Pruebas de Dart (230) y, en entregas anteriores, emulador Android | Teléfonos físicos con la nube real (guion F) |
+| Web (`build/web`) | Sí | No se probó en navegador en esta entrega | Revisar en navegador tras desplegar Hosting |
+| iOS | No (requiere Mac con Xcode) | No | Todo |
+| Windows (escritorio) | No en esta entrega | No | Compilar con Visual Studio C++; nube solo para desarrollo según Firebase |
+| Reglas de Firestore | — | 36 recorridos en emuladores | Desplegar y probar en el proyecto real |
+| Programa puente (Windows, Node.js 18+) | No requiere compilación | 9 unitarias + 8 contra emuladores, en Windows 11 | Con Arduino real y el proyecto real |
+| Firmware Arduino Uno | **No** (no hay Arduino IDE en este entorno; cableado ya confirmado) | No | Compilar, cargar y comprobaciones H1–H8 |
+
+El Arduino **solo funciona con una computadora encendida** que ejecute el
+puente por USB. Los teléfonos no se conectan al Arduino ni por cable ni por
+Bluetooth: leen los datos de Firestore.
+
+## Detalle por plataforma (28/10/2026)
+
 Estado al 28 de octubre de 2026. "Probado" significa ejecutado en este
 proyecto; "Sin probar" significa que el código existe pero no se pudo
 compilar o ejecutar en el entorno de desarrollo.

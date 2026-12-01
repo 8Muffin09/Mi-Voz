@@ -13,7 +13,7 @@
 #   https://github.com/8Muffin09/Mi-Voz/releases/latest/download/<archivo>
 # por lo que cada versión debe subir los archivos CON ESTOS NOMBRES.
 #
-# Sube antes "version:" en pubspec.yaml (p. ej. 1.0.2+3): Android no instala
+# Sube antes "version:" en pubspec.yaml (p. ej. 1.0.3+4): Android no instala
 # una versión con un número menor encima de una mayor.
 
 $ErrorActionPreference = 'Stop'

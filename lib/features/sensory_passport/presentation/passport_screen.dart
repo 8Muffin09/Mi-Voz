@@ -381,7 +381,7 @@ class SupportTrackingSection extends ConsumerWidget {
                       : SymbolImage(f.symbol, size: 22),
                   label: Text('${f.label}: ${counts[f]}'),
                 ),
-              Chip(label: Text('Sin preguntar: $notAsked')),
+              Chip(label: Text('Sin valoración: $notAsked')),
             ],
           ),
           const SizedBox(height: 8),
@@ -396,7 +396,7 @@ class SupportTrackingSection extends ConsumerWidget {
                     if (r.supportProvided != null)
                       'Apoyo: ${r.supportProvided}'
                           '${r.supportByName == null ? '' : ' (${r.supportByName})'}',
-                    'El alumno dice: ${r.childFeedback?.label ?? 'aún sin valoración'}',
+                    'El alumno dice: ${r.childFeedback?.label ?? 'Sin valoración'}',
                   ].join('\n'),
                 ),
                 isThreeLine: true,
