@@ -20,7 +20,8 @@ import {
   AuthError, FirebaseClient, NetworkError, PermissionError,
 } from './lib/firebase.mjs';
 import { createLogger } from './lib/log.mjs';
-import { parseLine } from './lib/protocol.mjs';
+import { LightSync } from './lib/lighting.mjs';
+import { parseLightAck, parseLine } from './lib/protocol.mjs';
 import { PendingQueue } from './lib/queue.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,8 @@ function loadConfig() {
     soundFullScale: cfg.sonidoEscalaCompleta ?? 600,
     retentionDays: Math.min(30, Math.max(1, cfg.retencionDias ?? 7)),
     label: cfg.etiqueta ?? 'Computadora del aula',
+    // Cada cuánto se consulta la asignación y la iluminación pedida.
+    checkIntervalS: Math.max(5, cfg.intervaloLuzSegundos ?? 15),
     authEmulator: cfg.emuladorAuth,
     firestoreEmulator: cfg.emuladorFirestore,
   };
@@ -157,6 +160,7 @@ async function openSerial(cfg, log, onLine, state) {
       const port = new SerialPort({ path: portPath, baudRate: cfg.baudRate, autoOpen: false });
       await new Promise((ok, fail) => port.open((e) => (e ? fail(e) : ok())));
       state.connected = true;
+      state.port = port;
       log.info(`Arduino conectado en ${portPath}.`);
       const parser = port.pipe(new ReadlineParser({ delimiter: '\n' }));
       parser.on('data', onLine);
@@ -165,6 +169,8 @@ async function openSerial(cfg, log, onLine, state) {
         port.on('error', done);
       });
       state.connected = false;
+      state.port = null;
+      state.onDisconnect?.();
       log.warn('Arduino desconectado. Reintentando cada 5 s…');
     } catch (e) {
       if (state.connected !== false || !state.warned) {
@@ -182,10 +188,19 @@ async function run(cfg, log) {
   const client = sessionClient(cfg, log);
   const queue = new PendingQueue(path.join(dataDir, 'pendientes.json'));
   const agg = new WindowAggregator({ soundFullScale: cfg.soundFullScale });
-  const state = { connected: false, warned: false };
+  const state = { connected: false, warned: false, port: null };
+  const light = new LightSync();
+  state.onDisconnect = () => light.onDisconnect();
   let device = null;
+  let lastProblem = '';
   let backoffMs = 0;
   let nextPurge = 0;
+
+  // Solo se registra un aviso cuando cambia (la consulta es frecuente).
+  const problem = (msg) => {
+    if (msg !== lastProblem) log.warn(msg);
+    lastProblem = msg;
+  };
 
   async function refreshAssignment() {
     try {
@@ -194,21 +209,57 @@ async function run(cfg, log) {
       if (!d) {
         if (device) log.warn('El sensor fue desvinculado de la clase. Se deja de publicar.');
         device = null;
-        log.warn('Sensor sin asignar: ejecuta "emparejar" y pide a la docente que lo vincule.');
+        problem('Sensor sin asignar: ejecuta "emparejar" y pide a la docente que lo vincule.');
       } else if (!d.enabled) {
         device = null;
-        log.warn('El sensor está desactivado en Mi Voz.');
+        problem('El sensor está desactivado en Mi Voz.');
       } else {
         if (!device || device.classId !== d.classId) log.info(`Publicando para "${d.name}".`);
         device = d;
+        lastProblem = '';
       }
+      light.onDevice(device);
+      await syncLight();
     } catch (e) {
-      log.warn(`No se pudo consultar la asignación: ${e.message}`);
+      problem(`No se pudo consultar la asignación: ${e.message}`);
     }
   }
 
+  // Iluminación: envía al Arduino lo que pidió la docente e informa a la
+  // app lo que el Arduino confirmó.
+  async function syncLight() {
+    const cmd = light.commandToSend();
+    if (cmd && state.port) {
+      state.port.write(cmd);
+      log.info(`Iluminación enviada al Arduino: ${cmd.trim()}`);
+    } else if (cmd && simulate) {
+      light.onAck(parseLightAck(cmd.replace('LUZ;', 'LUZOK;')));
+    }
+    const applied = light.toReport();
+    if (applied && device) {
+      try {
+        await client.reportLightApplied(device, applied);
+        light.markReported(applied);
+        log.info(`Iluminación aplicada: ${applied.join(' / ')} %.`);
+      } catch (e) {
+        problem(`No se pudo informar la iluminación: ${e.message}`);
+      }
+    }
+  }
+
+  function onSerialLine(line) {
+    const ack = parseLightAck(line);
+    if (ack) {
+      light.onAck(ack);
+      syncLight();
+      return;
+    }
+    agg.add(parseLine(line));
+  }
+
   await refreshAssignment();
-  setInterval(refreshAssignment, 10 * 60 * 1000);
+  setInterval(refreshAssignment, cfg.checkIntervalS * 1000);
+  setInterval(() => { syncLight(); }, 3000);
 
   if (simulate) {
     log.warn('MODO SIMULACIÓN: se publican datos DE PRUEBA marcados como simulados.');
@@ -221,7 +272,7 @@ async function run(cfg, log) {
       agg.add(parseLine(`MV1;${seq++};${t};${h};${avg};${avg + Math.round(Math.random() * 120)}`));
     }, 2000);
   } else {
-    openSerial(cfg, log, (line) => agg.add(parseLine(line)), state);
+    openSerial(cfg, log, onSerialLine, state);
   }
 
   async function flushQueue() {

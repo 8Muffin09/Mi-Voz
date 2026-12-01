@@ -25,7 +25,8 @@ correcto se entere a tiempo, en casa y en la escuela.
 4. **Contexto del aula.** Un sensor de bajo costo registra temperatura,
    humedad y un indicador relativo de sonido. La docente lo consulta y cada
    solicitud puede llevar el contexto del momento. Describe el ambiente; no
-   interpreta el estado del niño. No graba audio.
+   interpreta el estado del niño. No graba audio. La docente puede además
+   ajustar la iluminación de la maqueta (6 LED en 3 zonas) desde el teléfono.
 5. **Privacidad y control.** Acceso solo por vínculos aprobados, sin datos
    del niño en los códigos QR, sin credenciales administrativas en la app ni
    en el puente, funcionamiento sin conexión.

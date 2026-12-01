@@ -131,3 +131,35 @@ test('codificación de valores de Firestore y id de historial estable', () => {
     'disp_abc_1796032800',
   );
 });
+
+test('iluminación: comando, confirmación y sincronización', async () => {
+  const { lightCommand, parseLightAck } = await import('../lib/protocol.mjs');
+  const { LightSync } = await import('../lib/lighting.mjs');
+  assert.equal(lightCommand([60, 30, 0]), 'LUZ;60;30;0\n');
+  assert.equal(lightCommand([101, 0, 0]), null);
+  assert.equal(lightCommand([1, 2]), null);
+  assert.deepEqual(parseLightAck('LUZOK;60;30;0\r'), [60, 30, 0]);
+  assert.equal(parseLightAck('LUZOK;60;30'), null);
+  assert.equal(parseLightAck('LUZOK;60;-1;0'), null);
+  assert.equal(parseLightAck('MV1;1;20;40;10;20'), null);
+
+  let now = 0;
+  const s = new LightSync({ resendMs: 3000, now: () => now });
+  assert.equal(s.commandToSend(), null, 'sin petición no envía nada');
+  s.onDevice({ lighting: { levels: [60, 30, 0] } });
+  assert.equal(s.commandToSend(), 'LUZ;60;30;0\n');
+  assert.equal(s.commandToSend(), null, 'no repite antes de 3 s');
+  now = 3000;
+  assert.equal(s.commandToSend(), 'LUZ;60;30;0\n', 'reintenta si no hubo LUZOK');
+  s.onAck([60, 30, 0]);
+  now = 9000;
+  assert.equal(s.commandToSend(), null, 'confirmado: no reenvía');
+  assert.deepEqual(s.toReport(), [60, 30, 0]);
+  s.markReported([60, 30, 0]);
+  assert.equal(s.toReport(), null);
+  // El Uno se reinicia al reconectar: vuelve a enviar.
+  s.onDisconnect();
+  s.onAck([0, 0, 0]);
+  assert.equal(s.commandToSend(), 'LUZ;60;30;0\n');
+  assert.deepEqual(s.toReport(), [0, 0, 0], 'informa que quedó apagado');
+});

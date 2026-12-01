@@ -7,5 +7,6 @@
   "intervaloPublicacionSegundos": 60,
   "sonidoEscalaCompleta": 600,
   "retencionDias": 7,
+  "intervaloLuzSegundos": 15,
   "etiqueta": "Computadora del aula"
 }

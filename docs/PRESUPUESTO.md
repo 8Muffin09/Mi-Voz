@@ -7,11 +7,12 @@
 
 | Componente | Cantidad | Precio unitario | Subtotal | Proveedor / fecha | Notas |
 |---|---|---|---|---|---|
-| Arduino (Uno o Mega 2560, por confirmar) | 1 | Pendiente | Pendiente | | |
-| Sensor DHT22 (temperatura y humedad) | 1 | Pendiente | Pendiente | | ¿Módulo o sensor suelto? |
+| Arduino Uno | 1 | Pendiente | Pendiente | | |
+| Sensor DHT22 (temperatura y humedad), suelto | 1 | Pendiente | Pendiente | | |
 | Micrófono con amplificador MAX4466 | 1 | Pendiente | Pendiente | | |
-| Resistencia 10 kΩ (si el DHT22 no es módulo) | 1 | Pendiente | Pendiente | | |
-| LED (verde, amarillo, rojo, 8 blancos) y resistencias | 11 | Pendiente | Pendiente | | Función por definir |
+| Resistencia 10 kΩ (para el DHT22) | 1 | Pendiente | Pendiente | | |
+| LED | 6 | Pendiente | Pendiente | | Iluminación en 3 zonas |
+| Resistencia 330 Ω (una por LED) | 6 | Pendiente | Pendiente | | |
 | Protoboard y cables | 1 juego | Pendiente | Pendiente | | |
 | Cable USB | 1 | Pendiente | Pendiente | | |
 | Caja o soporte | 1 | Pendiente | Pendiente | | |

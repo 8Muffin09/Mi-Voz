@@ -1,6 +1,6 @@
 # Formato de datos de los sensores del aula
 
-Cadena: **Arduino (DHT22 + MAX4466) → USB → programa puente en una
+Cadena: **Arduino Uno (DHT22 + MAX4466) → USB → programa puente en una
 computadora → Firestore (base `mivoz`) → Mi Voz**. Los teléfonos nunca se
 conectan al Arduino: consultan Firestore.
 
@@ -98,11 +98,28 @@ reglas verifican que la copia sea idéntica al resumen y que se escriba una
 sola vez. Si no hay datos: "Sin datos ambientales disponibles". Esto nunca
 retrasa ni bloquea la solicitud.
 
-## 7. Historial y consumo
+## 7. Iluminación (6 LED en 3 zonas)
+
+Zonas: 1 = D3 + D5, 2 = D6 + D9, 3 = D10 + D11. Intensidad entera 0–100 %.
+
+| Paso | Dónde | Formato |
+|---|---|---|
+| La docente pide | `sensor_devices/{id}.lighting` | `{ levels: [z1, z2, z3], updatedBy, updatedAt }` |
+| El puente envía (revisa cada 15 s; reenvía cada 3 s sin confirmación) | Serie → Arduino | `LUZ;z1;z2;z3` |
+| El Arduino aplica y confirma | Serie → puente | `LUZOK;z1;z2;z3` (también `LUZOK;0;0;0` al arrancar) |
+| El puente informa | `sensor_devices/{id}.lightingApplied` | `{ levels: [z1, z2, z3], at }` (`at` = hora del servidor) |
+
+La app muestra "Enviando al aula…" mientras lo pedido y lo aplicado no
+coinciden, y "Aplicada: Zona 1 60 % · Zona 2 30 % · Zona 3 apagada" cuando
+coinciden. Las lecturas de ambiente no mueven la luz de forma automática.
+
+## 8. Historial y consumo
 
 - Retención: `retencionDias` (7 por defecto, máximo 30). El puente borra
   cada hora sus entradas más antiguas.
 - Con 60 s: ~2 880 escrituras al día por sensor (historial + último),
   dentro del nivel gratuito de Firestore (20 000/día).
+- Revisar la iluminación cada 15 s: ~5 760 lecturas al día por sensor
+  (nivel gratuito: 50 000/día).
 - Sin internet, el puente guarda hasta 1 440 resúmenes (≈ 1 día) en
   `pendientes.json` y descarta los de más de 23 h.

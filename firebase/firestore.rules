@@ -772,6 +772,14 @@ service cloud.firestore {
         && dev.classId == classId && dev.enabled == true;
     }
 
+    // Iluminación: 3 zonas (pares de LED), intensidad entera 0–100 %.
+    function validLightLevels(l) {
+      return l is list && l.size() == 3
+        && l[0] is int && l[0] >= 0 && l[0] <= 100
+        && l[1] is int && l[1] >= 0 && l[1] <= 100
+        && l[2] is int && l[2] >= 0 && l[2] <= 100;
+    }
+
     function isClassTeacher(classId) {
       return signedIn() && uid() in get(classPath(classId)).data.teacherUids;
     }
@@ -864,10 +872,25 @@ service cloud.firestore {
             + duration.value(30, 'm')
         && !existsAfter(pairingPath(request.resource.data.pairingCode));
 
-      allow update: if verified()
-        && isClassOwner(resource.data.classId)
-        && changedKeys().hasOnly(['name', 'enabled', 'thresholds'])
-        && validThresholds(request.resource.data.thresholds);
+      allow update: if (verified()
+          && isClassOwner(resource.data.classId)
+          && changedKeys().hasOnly(['name', 'enabled', 'thresholds'])
+          && validThresholds(request.resource.data.thresholds))
+        // Cualquier docente de la clase pide una iluminación.
+        || (verified()
+          && isClassTeacher(resource.data.classId)
+          && changedKeys().hasOnly(['lighting'])
+          && request.resource.data.lighting.keys().hasOnly(['levels', 'updatedBy', 'updatedAt'])
+          && validLightLevels(request.resource.data.lighting.levels)
+          && request.resource.data.lighting.updatedBy == uid()
+          && request.resource.data.lighting.updatedAt == request.time)
+        // El puente informa lo que el Arduino confirmó (LUZOK).
+        || (signedIn()
+          && resource.data.bridgeUid == uid()
+          && changedKeys().hasOnly(['lightingApplied'])
+          && request.resource.data.lightingApplied.keys().hasOnly(['levels', 'at'])
+          && validLightLevels(request.resource.data.lightingApplied.levels)
+          && request.resource.data.lightingApplied.at == request.time);
 
       allow delete: if verified() && isClassOwner(resource.data.classId);
     }

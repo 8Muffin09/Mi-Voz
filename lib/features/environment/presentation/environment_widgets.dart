@@ -131,6 +131,13 @@ class EnvironmentCard extends ConsumerWidget {
                 style: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
               ),
             ],
+            const Divider(height: 20),
+            _LightingPanel(
+              device: device,
+              bridgeLive:
+                  freshness == EnvironmentFreshness.fresh &&
+                  reading?.status != SensorStatus.disconnected,
+            ),
             const SizedBox(height: 4),
             const Text(
               'Describe el ambiente del aula; no indica cómo se siente un '
@@ -140,6 +147,155 @@ class EnvironmentCard extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+String _zoneLevel(int v) => v == 0 ? 'apagada' : '$v %';
+
+String lightingSummary(List<int> levels) => [
+  for (var i = 0; i < levels.length; i++)
+    '${LightingState.zoneNames[i]} ${_zoneLevel(levels[i])}',
+].join(' · ');
+
+/// Iluminación del aula (6 LED en 3 zonas). Cualquier docente de la clase
+/// la ajusta; el programa puente la lleva al Arduino.
+class _LightingPanel extends ConsumerWidget {
+  const _LightingPanel({required this.device, required this.bridgeLive});
+
+  final SensorDevice device;
+
+  /// El puente publicó hace poco con el Arduino conectado.
+  final bool bridgeLive;
+
+  Future<void> _adjust(BuildContext context, WidgetRef ref) async {
+    final l = device.lighting;
+    final levels = [
+      ...(l.requested ?? l.applied ?? const [0, 0, 0]),
+    ];
+    final result = await showDialog<List<int>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Iluminación del aula'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Seis luces en tres zonas de dos. Se aplica cuando el '
+                  'programa puente la recoge (unos segundos).',
+                  style: TextStyle(fontSize: 13),
+                ),
+                for (var i = 0; i < LightingState.zones; i++) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '${LightingState.zoneNames[i]}: ${_zoneLevel(levels[i])}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Slider(
+                    key: Key('light-zone-$i'),
+                    value: levels[i].toDouble(),
+                    max: 100,
+                    divisions: 10,
+                    label: _zoneLevel(levels[i]),
+                    semanticFormatterCallback: (v) =>
+                        '${LightingState.zoneNames[i]}: ${_zoneLevel(v.round())}',
+                    onChanged: (v) => setState(() => levels[i] = v.round()),
+                  ),
+                ],
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final (key, label, v) in const [
+                      ('light-off', 'Apagar todo', 0),
+                      ('light-half', 'Todo al 50 %', 50),
+                      ('light-full', 'Todo al 100 %', 100),
+                    ])
+                      OutlinedButton(
+                        key: Key(key),
+                        onPressed: () =>
+                            setState(() => levels.setAll(0, [v, v, v])),
+                        child: Text(label),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              key: const Key('light-save'),
+              onPressed: () => Navigator.pop(context, levels),
+              child: const Text('Aplicar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+    await runGuarded(
+      context,
+      () => ref
+          .read(environmentRepositoryProvider)
+          .setLighting(device: device, levels: result, actor: user),
+      success: 'Iluminación enviada al aula.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = device.lighting;
+    final String status;
+    if (l.pending) {
+      status =
+          'Enviando al aula: ${lightingSummary(l.requested!)}'
+          '${l.requestedAt == null ? '' : ' (pedida a las ${formatTime(l.requestedAt!)})'}.'
+          '${bridgeLive ? '' : ' El puente o el Arduino no están conectados: se aplicará al reconectar.'}';
+    } else if (l.applied != null) {
+      status =
+          'Aplicada: ${lightingSummary(l.applied!)}'
+          '${l.appliedAt == null ? '' : ' (a las ${formatTime(l.appliedAt!)})'}.';
+    } else {
+      status = 'Sin ajustar.';
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          l.pending ? Icons.hourglass_top_rounded : Icons.lightbulb_rounded,
+          color: AppColors.primary,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Iluminación',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                status,
+                key: const Key('light-status'),
+                style: const TextStyle(fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+        TextButton(
+          key: const Key('light-adjust'),
+          onPressed: device.enabled ? () => _adjust(context, ref) : null,
+          child: const Text('Ajustar'),
+        ),
+      ],
     );
   }
 }

@@ -37,7 +37,7 @@ repositorio tiene una interfaz y dos implementaciones (local y Firebase);
 | `child`, `pictograms` | Experiencia del niño, frases, ayuda urgente con confirmación |
 | `communication` | Solicitudes, cola sin conexión por cuenta, estados, sugerencias de apoyos |
 | `adult`, `teacher` | Paneles y detalle de solicitud (atención, valoración, contexto ambiental) |
-| `environment` | Ambiente del aula: lecturas, vigencia, umbrales, vinculación del sensor |
+| `environment` | Ambiente del aula: lecturas, vigencia, umbrales, vinculación del sensor, iluminación |
 | `notifications` | FCM (si está disponible) y avisos dentro de la app |
 | `sensory_passport`, `strategies`, `history` | Pasaporte sensorial, estrategias y registro |
 | `settings`, `welcome`, `tutorial`, `migration` | Preferencias, bienvenida, recorrido guiado, transferencia de datos locales |
@@ -73,7 +73,7 @@ environment/
 | `children/{id}/communication_requests/{rid}` (+ `events/`) | Solicitudes, estados e historial inmutable; `environment` = copia del contexto |
 | `group_invitations/{code}`, `join_requests/{id}` | Invitaciones y solicitudes de unión |
 | `sensor_pairings/{code}` | Código temporal del puente (30 min) |
-| `sensor_devices/{deviceId}` | Sensor asignado: clase, cuenta del puente, umbrales |
+| `sensor_devices/{deviceId}` | Sensor asignado: clase, cuenta del puente, umbrales; `lighting` (pedida por una docente) y `lightingApplied` (confirmada por el Arduino) |
 | `classes/{id}/environment/latest` | Último resumen |
 | `classes/{id}/environment_history/{deviceId}_{ventana}` | Historial (7 días) |
 
@@ -83,6 +83,7 @@ environment/
 |---|---|
 | `puente.mjs` | Comandos `puertos`, `registrar`, `emparejar`, `ejecutar [--simular]`; reconexión, intervalos, revisión de la asignación |
 | `lib/protocol.mjs` | Lectura y validación de líneas `MV1` |
+| `lib/lighting.mjs` | Lleva la iluminación pedida al Arduino, reintenta sin confirmación e informa lo aplicado |
 | `lib/aggregate.mjs` | Resumen por ventana (medianas, sonido relativo, estado) |
 | `lib/queue.mjs` | Cola sin internet (límite de tamaño y antigüedad, sin duplicados) |
 | `lib/firebase.mjs` | Cliente REST de Auth y Firestore (sin SDK de administrador) |
@@ -90,9 +91,10 @@ environment/
 
 ## Firmware (`hardware/arduino/mi_voz_sensores/`)
 
-Borrador: lee el DHT22 cada 2 s y la amplitud pico a pico del MAX4466 en
-ventanas de 50 ms; no guarda ni envía audio. Pines pendientes de confirmar
-(`docs/HARDWARE_PENDIENTE.md`).
+Arduino Uno: lee el DHT22 (D2) cada 2 s y la amplitud pico a pico del
+MAX4466 (A0) en ventanas de 50 ms, sin guardar ni enviar audio; aplica la
+iluminación de 6 LED en 3 zonas con PWM (D3+D5, D6+D9, D10+D11) cuando
+recibe `LUZ;z1;z2;z3` y lo confirma con `LUZOK`. Cableado: `docs/HARDWARE.md`.
 
 Formato completo de los datos: `docs/SENSORES_FORMATO.md`. Reglas y
 permisos: `docs/REGLAS_Y_PERMISOS.md`.

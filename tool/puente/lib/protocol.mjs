@@ -61,3 +61,33 @@ export function relativeSound(pp, fullScale) {
   const scale = Math.max(1, fullScale);
   return Math.round(Math.min(100, (100 * pp) / scale) * 10) / 10;
 }
+
+// ---------------------------------------------------------- iluminación
+//
+// Seis LED en tres zonas de dos (D3+D5, D6+D9, D10+D11), intensidad 0–100 %.
+//   Puente → Arduino:  LUZ;<zona1>;<zona2>;<zona3>
+//   Arduino → puente:  LUZOK;<zona1>;<zona2>;<zona3>   (lo que aplicó)
+
+export const LIGHT_ZONES = 3;
+
+/** Niveles válidos: exactamente 3 enteros 0–100. */
+export function validLightLevels(levels) {
+  return Array.isArray(levels) && levels.length === LIGHT_ZONES
+    && levels.every((v) => Number.isInteger(v) && v >= 0 && v <= 100);
+}
+
+/** Comando para el Arduino, o `null` si los niveles no son válidos. */
+export function lightCommand(levels) {
+  return validLightLevels(levels) ? `LUZ;${levels.join(';')}\n` : null;
+}
+
+/** Confirmación del Arduino → niveles aplicados, o `null`. */
+export function parseLightAck(raw) {
+  const parts = String(raw ?? '').trim().split(';');
+  if (parts[0] !== 'LUZOK' || parts.length !== LIGHT_ZONES + 1) return null;
+  const levels = parts.slice(1).map((s) => (/^\d{1,3}$/.test(s) ? Number(s) : NaN));
+  return validLightLevels(levels) ? levels : null;
+}
+
+export const sameLevels = (a, b) =>
+  validLightLevels(a) && validLightLevels(b) && a.every((v, i) => v === b[i]);

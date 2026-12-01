@@ -21,7 +21,11 @@ Sin desplegar ni publicar: los comandos están en `docs/PUBLICACION.md`.
   recomendación clínica.
 
 ### Ambiente del aula (nuevo)
-- Firmware borrador (DHT22 + MAX4466) con protocolo `MV1`; sin audio.
+- Firmware para Arduino Uno con el cableado confirmado (DHT22 en D2,
+  MAX4466 en A0, 6 LED en D3/D5/D6/D9/D10/D11), protocolo `MV1`; sin audio.
+- Iluminación: 6 LED en 3 zonas de dos, intensidad 0–100 % por zona desde la
+  app (docentes de la clase); el puente envía `LUZ;…` y el Arduino confirma
+  con `LUZOK;…`; la app muestra "Enviando al aula" o "Aplicada".
 - Programa puente para Windows (`tool/puente/`): puerto configurable o
   automático, validación, reconexión, cola sin internet con reintentos
   limitados, sin duplicados, intervalo configurable, retención de 7 días,
@@ -36,13 +40,13 @@ Sin desplegar ni publicar: los comandos están en `docs/PUBLICACION.md`.
   la solicitud; "Sin datos ambientales disponibles" si no hay; nunca bloquea.
 
 ### Pruebas
-- 12 pruebas de Dart de ambiente, 7 de reglas de sensores, 7 del puente
-  contra emuladores y 8 unitarias del puente. Totales: 227 Dart, 34
-  emuladores, 8 unitarias.
+- 15 pruebas de Dart de ambiente e iluminación, 8 de reglas de sensores, 8
+  del puente contra emuladores y 9 unitarias del puente (incluida la iluminación).
+  Totales: 230 Dart, 36 emuladores, 9 unitarias.
 
 ### Documentación
 - Nuevos: arquitectura, reglas y permisos, formato de sensores, puente,
-  hardware pendiente, publicación, presupuesto (plantilla), propuesta de
+  cableado y firmware, publicación, presupuesto (plantilla), propuesta de
   valor. Actualizados: pruebas (con guion físico), demo, estado,
   compatibilidad, configuración de Firebase.
 

@@ -8,14 +8,14 @@ Cuatro niveles, que **no** se sustituyen entre sí:
 
 | Nivel | Qué valida | Resultado | Evidencia |
 |---|---|---|---|
-| A. Dart (`flutter test`) | Lógica, pantallas, repositorios locales, tarjetas de ambiente | **227 aprobadas**, 3 omitidas a propósito (generan capturas solo a pedido), 0 fallidas | `docs/evidencias/flutter_test.txt` |
-| B. Emuladores de Firebase (Auth + Firestore, proyecto ficticio `demo-mivoz`) | Reglas reales con varias sesiones independientes ("dispositivos"); el puente contra Firestore | **34 de 34 aprobadas** (16 recorridos + 4 avisos al niño + 7 de sensores + 7 del puente) | `docs/evidencias/emuladores.txt` |
-| C. Puente, unitarias (`npm test`) | Protocolo serie, resúmenes, cola sin internet, registro sin datos personales | **8 de 8 aprobadas** | `docs/evidencias/puente_unitarias.txt` |
+| A. Dart (`flutter test`) | Lógica, pantallas, repositorios locales, tarjetas de ambiente e iluminación | **230 aprobadas**, 3 omitidas a propósito (generan capturas solo a pedido), 0 fallidas | `docs/evidencias/flutter_test.txt` |
+| B. Emuladores de Firebase (Auth + Firestore, proyecto ficticio `demo-mivoz`) | Reglas reales con varias sesiones independientes ("dispositivos"); el puente contra Firestore | **36 de 36 aprobadas** (16 recorridos + 4 avisos al niño + 8 de sensores + 8 del puente) | `docs/evidencias/emuladores.txt` |
+| C. Puente, unitarias (`npm test`) | Protocolo serie, resúmenes, cola sin internet, registro sin datos personales, iluminación | **9 de 9 aprobadas** | `docs/evidencias/puente_unitarias.txt` |
 | D. Físicas: dos teléfonos, Arduino y proyecto real | Recorrido completo | **Pendiente de ejecución física** | Tabla F (abajo) |
 
-Además: `flutter build web` compila sin errores. El firmware de Arduino
-**no** se ha compilado (falta confirmar placa y cableado, y no hay Arduino
-IDE en este entorno).
+Además: `flutter build web` compila sin errores. El firmware del Arduino Uno
+**no** se ha compilado: no hay Arduino IDE en este entorno (comprobaciones
+H1–H8 en `docs/HARDWARE.md`).
 
 ## Cómo ejecutar
 
@@ -62,6 +62,9 @@ firebase.cmd emulators:exec --project demo-mivoz --only auth,firestore "node --t
 | S10 | Pantalla de ambiente | Reciente, desactualizado, sin datos, sin conexión, desconectado, faltantes, simulado | Texto en cada estado; "Sin dato" en lugar de 0; sonido "N de 100 (no dB)" | Igual | Aprobada (A) | `environment_test.dart` |
 | S11 | Solicitud sin datos de ambiente | Sin sensor o sin nube | "Sin datos ambientales disponibles"; la solicitud no se bloquea | Igual | Aprobada (A) | `environment_test.dart` |
 | S12 | Registro del puente | Correos y tokens en mensajes | Se ocultan | Igual | Aprobada (C) | unitaria 7 |
+| S13 | Iluminación: permisos | Docente de la clase, de otra clase, puente; valores 120, 50.5, 4 zonas; firma ajena | Solo docentes de la clase piden; solo el puente asignado informa lo aplicado; inválidos rechazados | Igual | Aprobada (B) | Emulador S8, P8 |
+| S14 | Iluminación: puente | Sin confirmación; reconexión del Uno | Envía `LUZ;…`, reintenta cada 3 s hasta `LUZOK`, reenvía tras reiniciar e informa lo aplicado | Igual | Aprobada (C) | unitaria 9 |
+| S15 | Iluminación: pantalla | Sin ajustar, en camino, aplicada; ajustar y aplicar | Estado en texto ("Zona 3 apagada"); aviso si el puente no está activo; la petición se envía | Igual | Aprobada (A) | `environment_test.dart` |
 
 ## F. Guion de pruebas físicas (pendiente)
 
@@ -89,6 +92,11 @@ observa; no marcar como aprobado lo que no se vio. Usar nombres ficticios.
 | F15 | A sin internet | Abrir el panel | Tarjeta "Sin conexión", sin valores inventados | | Pendiente de ejecución física | |
 | F16 | Proyecto real | Correo de verificación y recuperación en Gmail | Llegan (revisar spam) | | Pendiente de ejecución física | |
 | F17 | — | Escanear el QR con la cámara | Se rellena el código | | Pendiente de ejecución física | |
+| F18 | Puente y Arduino conectados | A: Iluminación → "Todo al 50 %" | En ≤ 15 s los 6 LED a media intensidad; la app pasa a "Aplicada" | | Pendiente de ejecución física | |
+| F19 | — | A: zona 1 100 %, zona 2 0 %, zona 3 30 % | D3+D5 al máximo, D6+D9 apagados, D10+D11 tenues | | Pendiente de ejecución física | |
+| F20 | — | Desconectar y reconectar el USB | LED apagados al reiniciar; vuelven solos a lo pedido | | Pendiente de ejecución física | |
+| F21 | Puente detenido | A cambia la iluminación | La app muestra "Enviando al aula…" y avisa que se aplicará al reconectar | | Pendiente de ejecución física | |
+| F22 | — | Comprobaciones H1–H8 del firmware | Ver `docs/HARDWARE.md` | | Pendiente de ejecución física | |
 
 ## Errores encontrados y acción correctiva (esta entrega)
 

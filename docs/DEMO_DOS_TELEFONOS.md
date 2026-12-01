@@ -6,8 +6,8 @@ requiere Blaze ni Cloud Functions. Sí requiere desplegar antes las reglas e
 
 Material: teléfono **A** (docente) y **B** (familia) con el mismo APK
 1.0.3; dos correos reales; para la parte de ambiente, una computadora con el
-puente instalado (`docs/PUENTE_SENSORES.md`) y el Arduino con el firmware
-confirmado. Usa nombres ficticios en capturas y videos. Anota cada
+puente instalado (`docs/PUENTE_SENSORES.md`) y el Arduino Uno armado y con el
+firmware cargado (`docs/HARDWARE.md`). Usa nombres ficticios en capturas y videos. Anota cada
 resultado en la tabla F de `docs/PRUEBAS_Y_RESULTADOS.md`; no marques como
 aprobado lo que no viste.
 
@@ -60,7 +60,11 @@ aprobado lo que no viste.
 | 29 | B → A | Leo comunica algo; A abre la solicitud | Detalle con el contexto ambiental: "Medido a las HH:MM; solicitud a las HH:MM" |
 | 30 | B | Buscar el ambiente en la cuenta de familia | No aparece |
 | 31 | A | Umbrales → cambiar "sonido alto" → Guardar | Los niveles en texto cambian |
-| 32 | A | Desvincular | El puente registra que dejó de estar asignado |
+| 32 | A | Iluminación → Ajustar → "Todo al 50 %" → Aplicar | Primero "Enviando al aula…"; en ≤ 15 s los 6 LED a media intensidad y "Aplicada: …" |
+| 33 | A | Zona 1 al 100 %, zona 2 apagada, zona 3 al 30 % → Aplicar | Cada par de LED cambia como se indicó |
+| 34 | PC | Desconectar y reconectar el USB | Los LED se apagan al reiniciarse el Uno y vuelven solos a lo pedido |
+| 35 | B | Buscar la iluminación en la cuenta de familia | No aparece |
+| 36 | A | Desvincular | El puente registra que dejó de estar asignado |
 
 Si no hay Arduino, `node puente.mjs ejecutar --simular` permite ensayar,
 pero la app mostrará **"DATOS DE PRUEBA"**: no lo presentes como medición

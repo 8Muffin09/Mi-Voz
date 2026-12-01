@@ -140,3 +140,18 @@ test('P7. Otra cuenta (otro puente) no puede publicar en esa clase', async () =>
   void classId;
   void rejects;
 });
+
+test('P8. Iluminación: el puente lee lo pedido e informa lo aplicado', async () => {
+  const { teacher, user, bridge, deviceId } = await setup();
+  const { updateDoc } = await import('../../../firebase/tests/sdk.mjs');
+  await updateDoc(doc(teacher.db, `sensor_devices/${deviceId}`), {
+    lighting: { levels: [80, 40, 0], updatedBy: user.uid, updatedAt: serverTimestamp() },
+  });
+  const device = await bridge.findAssignment();
+  assert.deepEqual(device.lighting.levels, [80, 40, 0]);
+  await bridge.reportLightApplied(device, [80, 40, 0]);
+  const seen = await getDocSdk(docSdk(teacher.db, `sensor_devices/${deviceId}`));
+  assert.deepEqual(seen.get('lightingApplied.levels'), [80, 40, 0]);
+  assert.ok(seen.get('lightingApplied.at'), 'hora del servidor');
+  await assert.rejects(bridge.reportLightApplied(device, [150, 0, 0]), PermissionError);
+});

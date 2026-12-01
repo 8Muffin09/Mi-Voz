@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mi_voz/app/providers.dart';
 import 'package:mi_voz/features/environment/data/environment_repository.dart';
@@ -19,6 +20,14 @@ class _FakeEnvironment extends LocalEnvironmentRepository {
 
   final SensorDevice? device;
   final EnvironmentReading? reading;
+  List<int>? sentLevels;
+
+  @override
+  Future<void> setLighting({
+    required SensorDevice device,
+    required List<int> levels,
+    required AppUser actor,
+  }) async => sentLevels = levels;
 
   @override
   Stream<SensorDevice?> watchDevice(String classId) => Stream.value(device);
@@ -70,6 +79,7 @@ Future<void> _pump(
   EnvironmentRepository repo, {
   bool online = true,
   bool showWhenEmpty = false,
+  List<Override> extra = const [],
 }) async {
   final prefs = await demoPrefs();
   final connectivity = FakeConnectivity()..online = online;
@@ -78,6 +88,7 @@ Future<void> _pump(
       overrides: [
         ...testOverrides(prefs, connectivity: connectivity),
         environmentRepositoryProvider.overrideWithValue(repo),
+        ...extra,
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -239,6 +250,110 @@ void main() {
         _FakeEnvironment(device: _device, reading: _reading(simulated: true)),
       );
       expect(find.byKey(const Key('environment-simulated')), findsOneWidget);
+    });
+  });
+
+  group('Iluminación (6 LED en 3 zonas)', () {
+    SensorDevice withLight(LightingState l) => SensorDevice(
+      deviceId: 'disp_x',
+      classId: 'c1',
+      name: 'Sensor',
+      enabled: true,
+      lighting: l,
+    );
+
+    test('lee lo pedido y lo aplicado; detecta la petición en camino', () {
+      final l = LightingState.fromMap({
+        'lighting': {
+          'levels': [60, 30, 0],
+        },
+        'lightingApplied': {
+          'levels': [0, 0, 0],
+        },
+      });
+      expect(l.requested, [60, 30, 0]);
+      expect(l.pending, isTrue);
+      expect(
+        LightingState.fromMap({
+          'lighting': {
+            'levels': [150, 0, 0],
+          },
+        }).requested,
+        isNull,
+        reason: 'valores fuera de rango se ignoran',
+      );
+      expect(
+        const LightingState(requested: [5, 5, 5], applied: [5, 5, 5]).pending,
+        isFalse,
+      );
+    });
+
+    testWidgets('estados: sin ajustar, en camino y aplicada', (tester) async {
+      await _pump(
+        tester,
+        _FakeEnvironment(device: withLight(const LightingState())),
+      );
+      expect(find.text('Sin ajustar.'), findsOneWidget);
+
+      await _pump(
+        tester,
+        _FakeEnvironment(
+          device: withLight(const LightingState(requested: [60, 30, 0])),
+        ),
+      );
+      final pending = tester.widget<Text>(
+        find.byKey(const Key('light-status')),
+      );
+      expect(pending.data, contains('Enviando al aula'));
+      expect(pending.data, contains('Zona 3 apagada'));
+      expect(
+        pending.data,
+        contains('se aplicará al reconectar'),
+        reason: 'sin lecturas recientes el puente no está activo',
+      );
+
+      await _pump(
+        tester,
+        _FakeEnvironment(
+          device: withLight(
+            const LightingState(requested: [60, 30, 0], applied: [60, 30, 0]),
+          ),
+          reading: _reading(),
+        ),
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('light-status'))).data,
+        startsWith('Aplicada: Zona 1 60 % · Zona 2 30 % · Zona 3 apagada'),
+      );
+    });
+
+    testWidgets('la docente ajusta y se envía la petición', (tester) async {
+      final repo = _FakeEnvironment(
+        device: withLight(const LightingState()),
+        reading: _reading(),
+      );
+      await _pump(
+        tester,
+        repo,
+        extra: [
+          currentUserProvider.overrideWithValue(
+            const AppUser(
+              uid: 'u',
+              email: 'docente@ejemplo.test',
+              displayName: 'Ana',
+              role: AdultRole.docente,
+            ),
+          ),
+        ],
+      );
+      await tester.tap(find.byKey(const Key('light-adjust')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('light-half')));
+      await tester.pump();
+      expect(find.text('Zona 1: 50 %'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('light-save')));
+      await tester.pumpAndSettle();
+      expect(repo.sentLevels, [50, 50, 50]);
     });
   });
 

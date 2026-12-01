@@ -3,7 +3,7 @@
 Archivo: `firebase/firestore.rules` (base `mivoz`). Las reglas son el único
 "servidor" en el plan gratuito: todo lo que debe ser confiable se valida ahí,
 con la hora del servidor (`request.time`), nunca con el reloj del teléfono.
-Probadas con 34 recorridos en emuladores (`docs/PRUEBAS_Y_RESULTADOS.md`).
+Probadas con 36 recorridos en emuladores (`docs/PRUEBAS_Y_RESULTADOS.md`).
 
 Principios: ninguna colección es pública; ninguna credencial administrativa
 en la app, el puente, el firmware ni el repositorio; ante la duda, se
@@ -28,6 +28,8 @@ rechaza.
 | Cambiar umbrales, desactivar, desvincular | Quien administra la clase | Umbrales coherentes |
 | Publicar lecturas | Solo el puente asignado y activo de esa clase | Campos y rangos fijos, sin campos extra (ni audio); `receivedAt` = hora del servidor; `measuredAt` ≤ 5 min en el futuro y ≤ 1 día atrás; historial solo de creación |
 | Leer el ambiente | Docentes de la clase (y el puente) | Las familias y otras cuentas, no |
+| Pedir una iluminación | Cualquier docente de la clase, verificada | Solo el campo `lighting`: 3 enteros 0–100, firmado con su uid y hora del servidor |
+| Informar la iluminación aplicada | Solo el puente asignado | Solo el campo `lightingApplied`: 3 enteros 0–100 y hora del servidor; nadie más puede fingir que se aplicó |
 
 ## Mensajes distintos en la app (invitaciones)
 

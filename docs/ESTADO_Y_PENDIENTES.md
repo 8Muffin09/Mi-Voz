@@ -5,7 +5,8 @@ emuladores. **Pendiente de ejecución física** = falta probarlo en teléfonos,
 con el Arduino o contra el proyecto real. **Bloqueado** = necesita una
 acción o un dato externo. No se indican porcentajes de avance.
 
-**El proyecto no está terminado**: falta confirmar y conectar el hardware,
+**El proyecto no está terminado**: falta compilar y cargar el firmware, armar
+y probar el hardware,
 desplegar las reglas de esta entrega y probar el recorrido real entre
 dispositivos.
 
@@ -25,7 +26,10 @@ dispositivos.
 - Ambiente del aula: modelo de datos, reglas, programa puente (cola,
   reconexión, sin duplicados, retención, registro sin datos personales),
   pantalla con vigencia y umbrales configurables, contexto en la solicitud.
-- Pruebas: 227 Dart, 34 emuladores, 8 unitarias del puente.
+- Iluminación: 6 LED en 3 zonas ajustables desde la app (cualquier docente de
+  la clase), con confirmación del Arduino y estado "en camino / aplicada".
+- Firmware para Arduino Uno con el cableado confirmado (sin compilar aún).
+- Pruebas: 230 Dart, 36 emuladores, 9 unitarias del puente.
 
 ## Pendiente de ejecución física
 
@@ -37,7 +41,7 @@ dispositivos.
 
 | Actividad | Qué falta |
 |---|---|
-| Firmware y cableado definitivos | Confirmar modelo de Arduino (Uno o Mega 2560) y cableado real (`docs/HARDWARE_PENDIENTE.md`) |
+| Firmware | Compilarlo y cargarlo en el Uno con el Arduino IDE y hacer las comprobaciones H1–H8 (`docs/HARDWARE.md`). No se pudo compilar aquí |
 | Reglas e índices de esta entrega en producción | Revisarlos y ejecutar el comando de `docs/PUBLICACION.md` |
 | Versión 1.0.3 descargable | Revisar y publicar el release en GitHub (comandos en `docs/PUBLICACION.md`) |
 | Presupuesto | Precios reales de los componentes (`docs/PRESUPUESTO.md`) |
@@ -53,6 +57,11 @@ dispositivos.
   de un niño. Los umbrales son orientativos.
 - El Arduino necesita una **computadora encendida** con el puente; los
   teléfonos no se conectan al Arduino.
+- La iluminación tarda hasta ~15 s en aplicarse (intervalo de consulta del
+  puente) y no cambia si el puente o el Arduino están desconectados. Al
+  reconectar el USB, el Uno se reinicia con los LED apagados y el puente
+  vuelve a aplicar lo pedido. Los LED son una maqueta: no controlan luces
+  reales del aula.
 - Hora de medición = reloj de la PC (las reglas rechazan horas futuras o de
   hace más de un día; la app muestra también la hora de recepción del
   servidor).

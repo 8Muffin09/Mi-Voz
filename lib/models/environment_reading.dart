@@ -107,6 +107,7 @@ class SensorDevice {
     required this.name,
     required this.enabled,
     this.thresholds = const EnvironmentThresholds(),
+    this.lighting = const LightingState(),
   });
 
   final String deviceId;
@@ -114,6 +115,7 @@ class SensorDevice {
   final String name;
   final bool enabled;
   final EnvironmentThresholds thresholds;
+  final LightingState lighting;
 
   factory SensorDevice.fromMap(Map<String, dynamic> map) => SensorDevice(
     deviceId: readString(map['deviceId']) ?? '',
@@ -121,7 +123,65 @@ class SensorDevice {
     name: readString(map['name']) ?? 'Sensor del aula',
     enabled: readBool(map['enabled'], true),
     thresholds: EnvironmentThresholds.fromMap(readMap(map['thresholds'])),
+    lighting: LightingState.fromMap(map),
   );
+}
+
+/// Iluminación del aula: 6 LED en 3 zonas de dos, intensidad 0–100 %.
+///
+/// [requested] es lo que pidió una docente en Mi Voz; [applied] lo que el
+/// Arduino confirmó (lo informa el programa puente). Mientras no coinciden,
+/// la petición está en camino.
+class LightingState {
+  const LightingState({
+    this.requested,
+    this.requestedAt,
+    this.applied,
+    this.appliedAt,
+  });
+
+  static const zones = 3;
+  static const zoneNames = ['Zona 1', 'Zona 2', 'Zona 3'];
+
+  final List<int>? requested;
+  final DateTime? requestedAt;
+  final List<int>? applied;
+  final DateTime? appliedAt;
+
+  /// Hay una petición que el Arduino aún no confirmó.
+  bool get pending => requested != null && !sameLevels(requested, applied);
+
+  static bool validLevels(List<int>? l) =>
+      l != null && l.length == zones && l.every((v) => v >= 0 && v <= 100);
+
+  static bool sameLevels(List<int>? a, List<int>? b) {
+    if (!validLevels(a) || !validLevels(b)) return false;
+    for (var i = 0; i < zones; i++) {
+      if (a![i] != b![i]) return false;
+    }
+    return true;
+  }
+
+  static List<int>? _levels(Object? value) {
+    if (value is! List) return null;
+    final l = [
+      for (final v in value)
+        if (v is num) v.round(),
+    ];
+    return l.length == value.length && validLevels(l) ? l : null;
+  }
+
+  /// Lee `lighting` y `lightingApplied` del documento del sensor.
+  factory LightingState.fromMap(Map<String, dynamic> device) {
+    final req = readMap(device['lighting']);
+    final app = readMap(device['lightingApplied']);
+    return LightingState(
+      requested: _levels(req['levels']),
+      requestedAt: parseDate(req['updatedAt']),
+      applied: _levels(app['levels']),
+      appliedAt: parseDate(app['at']),
+    );
+  }
 }
 
 /// Umbrales **orientativos** para mostrar "bajo / moderado / alto". Los

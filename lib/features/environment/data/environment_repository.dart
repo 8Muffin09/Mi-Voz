@@ -30,6 +30,14 @@ abstract class EnvironmentRepository {
 
   Future<void> removeDevice(SensorDevice device);
 
+  /// Pide una intensidad (0–100 %) para cada zona de luz. La aplica el
+  /// Arduino cuando el programa puente la recoge (≈ 15 s).
+  Future<void> setLighting({
+    required SensorDevice device,
+    required List<int> levels,
+    required AppUser actor,
+  });
+
   /// Guarda en la solicitud una copia (con referencia) del resumen medido
   /// cerca de cuando el servidor la recibió. Devuelve `false` si no hay
   /// datos recientes. Nunca bloquea ni retrasa la solicitud.
@@ -68,6 +76,13 @@ class LocalEnvironmentRepository implements EnvironmentRepository {
   @override
   Future<void> removeDevice(SensorDevice device) =>
       throw const AppException(_message);
+
+  @override
+  Future<void> setLighting({
+    required SensorDevice device,
+    required List<int> levels,
+    required AppUser actor,
+  }) => throw const AppException(_message);
 
   @override
   Future<bool> attachContext({
@@ -182,6 +197,33 @@ class FirebaseEnvironmentRepository implements EnvironmentRepository {
   @override
   Future<void> removeDevice(SensorDevice device) =>
       _db.collection(devices).doc(device.deviceId).delete();
+
+  @override
+  Future<void> setLighting({
+    required SensorDevice device,
+    required List<int> levels,
+    required AppUser actor,
+  }) async {
+    if (!LightingState.validLevels(levels)) {
+      throw const AppException('Cada zona debe estar entre 0 y 100 %.');
+    }
+    try {
+      await _db.collection(devices).doc(device.deviceId).update({
+        'lighting': {
+          'levels': levels,
+          'updatedBy': actor.uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+      });
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        throw const AppException(
+          'Solo las docentes de esta clase pueden cambiar la iluminación.',
+        );
+      }
+      rethrow;
+    }
+  }
 
   @override
   Future<bool> attachContext({

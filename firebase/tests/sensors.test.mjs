@@ -212,3 +212,35 @@ test('S7. Contexto en la solicitud: copia exacta de un resumen cercano, una sola
   const seen = await getDoc(ref);
   assert.equal(seen.get('environment.soundLevel'), 35);
 });
+
+test('S8. Iluminación: docentes de la clase la piden y solo el puente informa lo aplicado', async () => {
+  const t = await teacherWithSensor();
+  const ref = doc(t.phone.db, `sensor_devices/${t.deviceId}`);
+  const pedir = (who, levels, by = t.user.uid) => updateDoc(doc(who.db, `sensor_devices/${t.deviceId}`), {
+    lighting: { levels, updatedBy: by, updatedAt: serverTimestamp() },
+  });
+  await pedir(t.phone, [60, 30, 0]);
+  assert.deepEqual((await getDoc(ref)).get('lighting.levels'), [60, 30, 0]);
+  // Valores fuera de rango, decimales o zonas de más: rechazados.
+  await rejects(pedir(t.phone, [120, 0, 0]));
+  await rejects(pedir(t.phone, [50.5, 0, 0]));
+  await rejects(pedir(t.phone, [10, 10, 10, 10]));
+  // Firmar como otra persona: rechazado.
+  await rejects(pedir(t.phone, [10, 10, 10], 'otro-uid'));
+  // Una docente de otra clase y el puente no pueden pedir iluminación.
+  const other = await teacherWithSensor();
+  await rejects(pedir(other.phone, [10, 10, 10], other.user.uid));
+  await rejects(pedir(t.b.phone, [10, 10, 10], t.b.uid));
+
+  // El puente informa lo que confirmó el Arduino.
+  const informar = (who, levels) => updateDoc(doc(who.db, `sensor_devices/${t.deviceId}`), {
+    lightingApplied: { levels, at: serverTimestamp() },
+  });
+  await informar(t.b.phone, [60, 30, 0]);
+  assert.deepEqual((await getDoc(ref)).get('lightingApplied.levels'), [60, 30, 0]);
+  // La docente no puede fingir que ya se aplicó; otro puente tampoco.
+  await rejects(informar(t.phone, [0, 0, 0]));
+  await rejects(informar(other.b.phone, [0, 0, 0]));
+  // El puente no puede cambiar otros campos (p. ej. la clase).
+  await rejects(updateDoc(doc(t.b.phone.db, `sensor_devices/${t.deviceId}`), { classId: other.classId }));
+});

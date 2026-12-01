@@ -1,7 +1,7 @@
 # Programa puente (Windows)
 
-Lee el Arduino por USB y publica en Firebase un resumen del ambiente del
-aula. Lo necesita **una computadora encendida en el aula**; los teléfonos
+Lee el Arduino por USB, publica en Firebase un resumen del ambiente del
+aula y lleva al Arduino la iluminación que pide la docente. Lo necesita **una computadora encendida en el aula**; los teléfonos
 solo leen Firestore. Código: `tool/puente/`.
 
 Está hecho en **Node.js** (el mismo que usa la CLI de Firebase) con la
@@ -26,6 +26,7 @@ biblioteca `serialport`. No requiere Python.
 | `intervaloPublicacionSegundos` | cada cuánto publicar (mín. 30) | 60 |
 | `sonidoEscalaCompleta` | cuentas del ADC que equivalen a 100 | 600 |
 | `retencionDias` | días de historial (1–30) | 7 |
+| `intervaloLuzSegundos` | cada cuánto revisa la asignación y la iluminación pedida (mín. 5) | 15 |
 | `etiqueta` | nombre de esta computadora | `Computadora del aula` |
 
 `node puente.mjs puertos` lista los puertos serie para elegir el del
@@ -63,8 +64,12 @@ node puente.mjs ejecutar
   `status: disconnected`).
 - Sin internet guarda los resúmenes en `pendientes.json` y reintenta con
   espera creciente (hasta 5 min); al volver los envía sin duplicar.
-- Cada 10 min revisa la asignación: si la docente desvincula el sensor,
-  deja de publicar.
+- Cada 15 s revisa la asignación y la iluminación pedida: si la docente
+  desvincula el sensor, deja de publicar; si pide otra iluminación, envía
+  `LUZ;z1;z2;z3` al Arduino, lo repite cada 3 s hasta recibir `LUZOK` e
+  informa a la app lo aplicado.
+- Si el Arduino se reconecta (el Uno se reinicia con los LED apagados),
+  vuelve a aplicar lo pedido.
 - Registro en `puente.log` (rota a 1 MB) sin correos ni tokens.
 
 Para probar sin Arduino: `node puente.mjs ejecutar --simular`. Publica
@@ -98,5 +103,6 @@ firebase.cmd emulators:exec --project demo-mivoz --only auth,firestore "node --t
 | `Sin Arduino: no se encontró…` | Revisa el cable USB; usa `puertos` y pon el puerto en `config.json` |
 | `Sensor sin asignar` | Ejecuta `emparejar` y que la docente lo vincule |
 | `Firebase rechazó la publicación` | El sensor se desvinculó o está desactivado |
+| Iluminación "Enviando al aula" que no cambia | Revisa que el puente esté en marcha y el Arduino conectado; cierra el Monitor serie del IDE |
 | `La sesión del puente no es válida` | Ejecuta `registrar` de nuevo (mismo correo) |
 | `Sin internet: N pendientes` | Normal: se enviarán al volver la conexión |

@@ -123,9 +123,9 @@ flutter analyze
 flutter test
 ```
 
-227 pruebas de Dart (frases, permisos, invitaciones, solicitudes y sus
+230 pruebas de Dart (frases, permisos, invitaciones, solicitudes y sus
 estados, cola sin conexión, valoración del apoyo, sugerencias, ambiente del
-aula, accesibilidad, entre otras). Todas aprobadas el 30/11/2026.
+aula e iluminación, accesibilidad, entre otras). Todas aprobadas el 30/11/2026.
 
 Prueba de punta a punta en un emulador o teléfono (modo local):
 
@@ -139,9 +139,9 @@ Estas pruebas borran los datos de Mi Voz del dispositivo: úsalas en un
 emulador, no en un teléfono con datos reales.
 
 Reglas de Firestore y programa puente contra los **emuladores** de Firebase
-(34 recorridos con sesiones independientes: registro, verificación,
+(36 recorridos con sesiones independientes: registro, verificación,
 invitaciones, aprobación, solicitudes, valoración, accesos no autorizados,
-sensores y puente). Requiere Java 11+ y Node 22:
+sensores, iluminación y puente). Requiere Java 11+ y Node 22:
 
 ```bash
 cd firebase/tests && npm install && cd ../..
@@ -176,20 +176,25 @@ Niño: pictogramas ──► COMUNICAR ──► cola local por cuenta ──►
 ## Ambiente del aula (sensores)
 
 ```
-Arduino (DHT22 + MAX4466) ──USB──► programa puente (PC del aula, Node.js)
+Arduino Uno (DHT22 + MAX4466 + 6 LED) ◄─USB─► programa puente (PC del aula, Node.js)
    ──► Firestore: classes/{id}/environment/latest + environment_history
    ──► panel docente "Ambiente del aula" y contexto en cada solicitud
+   ◄── docente ajusta la iluminación: sensor_devices/{id}.lighting ──► LUZ;z1;z2;z3
 ```
 
 Temperatura (°C), humedad (%) y un **indicador relativo de sonido (0–100,
 no decibeles)**; no se graba audio. Las mediciones describen el ambiente,
 no el estado del niño; los umbrales son orientativos y configurables. Solo
-lo ven las docentes de la clase. El hardware está **pendiente de
-confirmar** (modelo de placa y cableado).
+lo ven las docentes de la clase.
+
+**Iluminación:** 6 LED en 3 zonas de dos, con intensidad de 0 a 100 % por
+zona que ajusta una docente desde la app; el puente la lleva al Arduino y
+la app muestra si ya se aplicó. Placa: **Arduino Uno** (cableado confirmado;
+firmware pendiente de compilar y cargar).
 
 - Puente: [docs/PUENTE_SENSORES.md](docs/PUENTE_SENSORES.md)
 - Formato de datos: [docs/SENSORES_FORMATO.md](docs/SENSORES_FORMATO.md)
-- Cableado y firmware: [docs/HARDWARE_PENDIENTE.md](docs/HARDWARE_PENDIENTE.md)
+- Cableado y firmware: [docs/HARDWARE.md](docs/HARDWARE.md)
 
 ## Imagen, icono y melodía
 
@@ -250,7 +255,7 @@ tool/                          Generación de recursos (imágenes y melodía)
 firebase/                      firestore.rules, storage.rules, índices, pruebas
 functions/                     Cloud Functions opcionales (push; requieren Blaze)
 tool/puente/                   Programa puente Arduino → Firestore (Node.js)
-hardware/arduino/              Firmware borrador de los sensores
+hardware/arduino/              Firmware de sensores e iluminación (Arduino Uno)
 ```
 
 Cada repositorio tiene una interfaz y dos implementaciones (demo y Firebase); el
@@ -266,7 +271,7 @@ Detalle: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 | Reglas y permisos | [docs/REGLAS_Y_PERMISOS.md](docs/REGLAS_Y_PERMISOS.md) |
 | Programa puente | [docs/PUENTE_SENSORES.md](docs/PUENTE_SENSORES.md) |
 | Formato de datos de sensores | [docs/SENSORES_FORMATO.md](docs/SENSORES_FORMATO.md) |
-| Cableado y firmware (pendiente) | [docs/HARDWARE_PENDIENTE.md](docs/HARDWARE_PENDIENTE.md) |
+| Cableado y firmware (Arduino Uno) | [docs/HARDWARE.md](docs/HARDWARE.md) |
 | Pruebas, resultados y guion físico | [docs/PRUEBAS_Y_RESULTADOS.md](docs/PRUEBAS_Y_RESULTADOS.md) |
 | Demostración en dos teléfonos | [docs/DEMO_DOS_TELEFONOS.md](docs/DEMO_DOS_TELEFONOS.md) |
 | Compatibilidad | [docs/PLATAFORMAS.md](docs/PLATAFORMAS.md) |

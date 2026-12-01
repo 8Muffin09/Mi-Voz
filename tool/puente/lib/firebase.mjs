@@ -284,6 +284,24 @@ export class FirebaseClient {
     return { id, duplicate };
   }
 
+  /**
+   * Informa a la app qué intensidad aplicó el Arduino (confirmada con
+   * LUZOK). Solo toca `lightingApplied`; la hora la pone el servidor.
+   */
+  async reportLightApplied(device, levels) {
+    await this.commit([
+      {
+        update: {
+          name: this.docName(`sensor_devices/${device.deviceId}`),
+          fields: { lightingApplied: { mapValue: { fields: { levels: encode(levels) } } } },
+        },
+        updateMask: { fieldPaths: ['lightingApplied'] },
+        updateTransforms: [{ fieldPath: 'lightingApplied.at', setToServerValue: 'REQUEST_TIME' }],
+        currentDocument: { exists: true },
+      },
+    ]);
+  }
+
   /** Borra el historial propio más antiguo que la retención. */
   async purgeOlderThan(device, cutoffMs, limit = 200) {
     const rows = await this._request(

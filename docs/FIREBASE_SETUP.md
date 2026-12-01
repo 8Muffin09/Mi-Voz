@@ -99,7 +99,7 @@ real) y subida de fotos (los pictogramas y avatares ilustrados sí
 funcionan). No se activó ningún servicio de pago: es una decisión tuya.
 
 > **Estado de verificación (30/11/2026):** reglas probadas contra los
-> **emuladores** (34 recorridos aprobados, `docs/evidencias/emuladores.txt`).
+> **emuladores** (36 recorridos aprobados, `docs/evidencias/emuladores.txt`).
 > Las reglas de esta entrega (sensores, contexto ambiental) **no se han
 > desplegado**: ver los comandos en `docs/PUBLICACION.md`.
 >
@@ -222,7 +222,7 @@ classes/{classId}                         nombre, descripción, ownerUid, teache
 group_invitations/{code}                  invitación a una familia o clase: tipo, destino,
                                           ownerUid, caducidad, usos/máximo, revocada,
                                           requiere aprobación, rol (solo la escriben funciones)
-join_requests/{id}                        solicitud pendiente de aprobación (solo funciones)
+join_requests/{id}                        solicitud pendiente de aprobación (se crea al canjear; la resuelve quien administra)
 rate_limits/{uid}                         intentos fallidos de código (solo funciones)
 invitations/{code}                        heredada: solo lectura y borrado
 notification_tokens/{token}               uid del adulto, modo niño
