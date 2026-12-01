@@ -1,65 +1,103 @@
 # Pruebas y resultados
 
-Fecha de ejecución: 23/11/2026. Entorno: Windows 11, Flutter 3.47.7,
-Node 22.23.5, firebase-tools 14.27.0.
+Última ejecución: 30/11/2026. Entorno: Windows 11, Flutter 3.47.7,
+Node 22.23.5, firebase-tools 14. Ninguna prueba se ejecutó en teléfonos,
+con el Arduino ni contra el proyecto Firebase real.
 
-Tres niveles, que **no** se sustituyen entre sí:
+Cuatro niveles, que **no** se sustituyen entre sí:
 
-| Nivel | Qué valida | Cómo se ejecuta |
-|---|---|---|
-| A. Pruebas de Dart (`flutter test`) | Lógica, pantallas y repositorios locales | `flutter test` |
-| B. Emuladores de Firebase | Reglas de Firestore, Cloud Functions y Auth reales, con varios "dispositivos" (instancias independientes del SDK cliente) | ver abajo |
-| C. Dos teléfonos con un proyecto Firebase real | Todo el recorrido de extremo a extremo | `docs/DEMO_DOS_TELEFONOS.md` |
+| Nivel | Qué valida | Resultado | Evidencia |
+|---|---|---|---|
+| A. Dart (`flutter test`) | Lógica, pantallas, repositorios locales, tarjetas de ambiente | **227 aprobadas**, 3 omitidas a propósito (generan capturas solo a pedido), 0 fallidas | `docs/evidencias/flutter_test.txt` |
+| B. Emuladores de Firebase (Auth + Firestore, proyecto ficticio `demo-mivoz`) | Reglas reales con varias sesiones independientes ("dispositivos"); el puente contra Firestore | **34 de 34 aprobadas** (16 recorridos + 4 avisos al niño + 7 de sensores + 7 del puente) | `docs/evidencias/emuladores.txt` |
+| C. Puente, unitarias (`npm test`) | Protocolo serie, resúmenes, cola sin internet, registro sin datos personales | **8 de 8 aprobadas** | `docs/evidencias/puente_unitarias.txt` |
+| D. Físicas: dos teléfonos, Arduino y proyecto real | Recorrido completo | **Pendiente de ejecución física** | Tabla F (abajo) |
 
-Resultados de esta entrega: **A: 211 pruebas aprobadas** (3 omitidas a
-propósito: generan capturas solo a pedido). **B: 20 de 20 aprobadas** con solo Auth y Firestore emulados, sin Cloud Functions (16 recorridos + 4 del aviso al niño)
-(salida en `docs/evidencias/emuladores.txt`). **C: pendiente** (no hay
-proyecto Firebase ni dos teléfonos disponibles en este entorno).
+Además: `flutter build web` compila sin errores. El firmware de Arduino
+**no** se ha compilado (falta confirmar placa y cableado, y no hay Arduino
+IDE en este entorno).
 
-Ejecutar B:
+## Cómo ejecutar
 
 ```bash
-cd functions && npm install && cd ..
+flutter analyze
+flutter test
+
 cd firebase/tests && npm install && cd ../..
-firebase emulators:exec --project demo-mivoz --only auth,firestore \
-  "node --test --test-concurrency=1 firebase/tests/flows.test.mjs"
+cd tool/puente && npm install && npm test && cd ../..
+firebase.cmd emulators:exec --project demo-mivoz --only auth,firestore "node --test --test-concurrency=1 firebase/tests/flows.test.mjs firebase/tests/child_status.test.mjs firebase/tests/sensors.test.mjs tool/puente/test/emulator.test.mjs"
 ```
 
-(Requiere Java 11+ y Node 22. El proyecto `demo-mivoz` es ficticio: el
-emulador no se conecta a ningún servicio real.)
+(Requiere Java 11+ y Node 22. `demo-mivoz` no se conecta a servicios reales.)
 
-## Matriz de criterios
+## Matriz de criterios (niveles A–C)
 
-"Emulador" = aprobada en el nivel B. "Dart" = aprobada en el nivel A.
-Ninguna se ha probado todavía en teléfonos físicos (nivel C).
-
-| # | Funcionalidad | Condiciones y datos | Resultado esperado | Resultado obtenido | Estado | Evidencia |
+| # | Funcionalidad | Condiciones y datos | Esperado | Obtenido | Estado | Evidencia |
 |---|---|---|---|---|---|---|
-| 1 | Registro de adulto y perfil | Correo nuevo, rol `madre`; otra cuenta intenta escribir ese perfil | Cuenta en Auth + `users/{uid}` sin contraseña; otra cuenta rechazada | Igual al esperado. Reintento con el mismo correo da `email-already-in-use` y la app completa el perfil de **la misma** cuenta (mismo uid) | Aprobada (emulador) · Pendiente (teléfono) | Emulador 1 y 1b |
-| 2 | Verificación de correo | Registro → "Ya confirmé" sin abrir enlace → abrir enlace → "Ya confirmé" | Se envía 1 correo; sigue sin verificar hasta abrir el enlace; sin verificar el servidor rechaza crear clases y usar invitaciones | Igual al esperado | Aprobada (emulador + Dart) · Pendiente (correo real de Gmail) | Emulador 2; `test/cloud_flows_test.dart` (pantalla, espera de 60 s, sin conexión) |
-| 3 | Inicio de sesión en otro dispositivo | Cuenta con un perfil infantil; se cierra el dispositivo y se entra desde otro | Se recuperan perfil y niño autorizado | Igual al esperado | Aprobada (emulador) · Pendiente (teléfono) | Emulador 3 y 12 |
-| 4 | Recuperación de contraseña | `sendPasswordResetEmail` | Se envía correo de restablecimiento | Igual al esperado | Aprobada (emulador) · Pendiente (correo real) | Emulador 4 |
-| 5 | Invitación de un dispositivo a otro | Familia A genera código (5 usos, sin aprobación); B lo canjea | Código existe en el servidor antes de mostrarse; B entra a la familia; repetir no duplica | Igual al esperado | Aprobada (emulador) · Pendiente (teléfono) | Emulador 5 y 6 |
-| 6 | Vinculación por QR | Código escrito como `x49x - vhga` (minúsculas, espacio, guion) | Se normaliza igual que el contenido del QR | Igual al esperado. El escaneo de la cámara en sí no se probó | Aprobada (emulador, normalización) · Pendiente (escaneo en teléfono) | Emulador 5 y 6 |
-| 7 | Código incorrecto, vencido, revocado, sin usos | Código inexistente; revocado; `expiresAt` en el pasado; 1 uso consumido | Motivos `invalid`, `revoked`, `expired`, `exhausted`; 5 incorrectos bloquean 15 min | Igual al esperado. Dos canjes simultáneos del último uso: solo uno entra (`uses` = 1) | Aprobada (emulador) | Emulador 7, 7b, 7c |
-| 8 | Aprobación pendiente | Código de clase con aprobación; dos toques simultáneos | Una sola solicitud; la docente no ve al alumno hasta aprobar; quien solicita no puede aprobarse | Igual al esperado | Aprobada (emulador) | Emulador 8 |
-| 9 | Solicitud recibida por el adulto | Familia comunica; docente escucha con `onSnapshot` | Llega en tiempo real | Igual al esperado | Aprobada (emulador) · Pendiente (teléfono) | Emulador 9–16 |
-| 10 | Estados sincronizados | Vista → En atención → Resuelta; intento de retroceder o firmar con otro uid | Avanza; retroceder y suplantar se rechazan; la familia ve "Resuelta"; historial inmutable | Igual al esperado | Aprobada (emulador + Dart) | Emulador 9–16; `cloud_flows_test.dart` |
-| 11 | Sin conexión y reintento | Entrega repetida con el mismo id; `set` directo sobre la existente | Una sola solicitud; sobrescribir se rechaza | Igual al esperado. Cola por cuenta y doble toque probados en Dart | Aprobada (emulador + Dart) · Pendiente (modo avión en teléfono) | Emulador 9–16; `outbox_test.dart`; `cloud_flows_test.dart` |
-| 12 | Cerrar y reabrir | Cola pendiente y reinicio del contenedor de la app | La solicitud sigue en cola y se envía al volver la red | Igual al esperado | Aprobada (Dart) · Pendiente (teléfono) | `outbox_test.dart` |
-| 13 | Cambio de cuenta | Cerrar sesión e iniciar con otra en el mismo dispositivo | Sin acceso a perfiles ni solicitudes anteriores; la cola de la otra cuenta no se ve ni se envía | Igual al esperado | Aprobada (emulador + Dart) | Emulador 13; `outbox_test.dart`; `accounts_and_access_test.dart` |
-| 14 | Accesos no autorizados | Docente sin vínculo: leer niño, pasaporte, solicitudes; agregarse a `memberUids`; crear vínculo propio; escribir invitaciones; invitar a clase ajena; cambiar su rol | Todo rechazado | Igual al esperado | Aprobada (emulador) | Emulador 14 |
-| 15 | Revocar vinculación | Administradora retira adulto de la familia; madre retira a la docente del perfil | Pierden acceso de inmediato | Igual al esperado | Aprobada (emulador) | Emulador 15 |
-| 16 | Evaluación del apoyo | Resolver con "apoyo brindado"; valoración `better`; valor inválido | Se guardan por separado; inválido rechazado; "Resuelta" no implica "mejor" | Igual al esperado | Aprobada (emulador + Dart) · Pendiente (teléfono) | Emulador 9–16; `cloud_flows_test.dart` |
+| 1 | Registro y perfil | Correo nuevo; otra cuenta intenta escribir ese perfil | Cuenta + `users/{uid}` sin contraseña; otra cuenta rechazada; reintento no duplica | Igual | Aprobada (B) | Emulador 1, 1b |
+| 2 | Verificación de correo | "Ya confirmé" sin abrir enlace; luego con enlace | Sigue sin verificar hasta abrir el enlace; el servidor exige verificación | Igual | Aprobada (A+B) | Emulador 2; `cloud_flows_test.dart` |
+| 3 | Otro dispositivo / reabrir | Entrar desde otra sesión | Recupera perfil y niños autorizados | Igual | Aprobada (B) | Emulador 3 y 12 |
+| 4 | Recuperar contraseña | `sendPasswordResetEmail` | Se envía el correo | Igual | Aprobada (B) | Emulador 4 |
+| 5 | Invitación entre dispositivos | Familia A genera código; B lo canjea | B queda pendiente hasta aprobación; repetir no duplica | Igual | Aprobada (B) | Emulador 5 y 6 |
+| 6 | Código inexistente, vencido, revocado, sin usos | Hora del servidor (`request.time`) | Rechazos distintos; mensajes distintos en la app (incl. "sin conexión") | Igual | Aprobada (A+B) | Emulador 7, 7b; `invitations_test.dart` |
+| 7 | Último uso simultáneo | Dos canjes a la vez | Solo uno entra | Igual | Aprobada (B) | Emulador 7c |
+| 8 | Aprobación y membresía duplicada | Doble toque; niño ya en otra clase | Una solicitud; nadie se aprueba a sí mismo; sin duplicados | Igual | Aprobada (B) | Emulador 8, 8b, 8c |
+| 9 | Solicitud normal y urgente | Urgente pide confirmación | Sin confirmar no se envía | Igual | Aprobada (A) | `widget_flows_test.dart`, `stage5_test.dart` |
+| 10 | Estados consistentes | Vista → En atención → Resuelta; retroceder; suplantar | Solo hacia adelante; firma con uid y hora del servidor; historial inmutable | Igual | Aprobada (A+B) | Emulador 9–16 |
+| 11 | Sin duplicados y recuperación | Mismo id dos veces; cerrar y reabrir con cola | Una sola solicitud; la cola sobrevive y se envía | Igual | Aprobada (A+B) | `outbox_test.dart`; Emulador 9–16 |
+| 12 | Valoración del alumno | Mejor / igual / peor / sin respuesta / valor inválido | Se guarda aparte de las notas del adulto; "Resuelta" no implica mejora; sin respuesta = "Sin valoración" | Igual | Aprobada (A+B) | `cloud_flows_test.dart`; Emulador 9–16 |
+| 13 | Sugerencias de apoyos | Historial real del niño | Solo apoyos registrados para el mismo niño y situación parecida, ordenados por su valoración, con el conteo real (mejor / igual / peor); los valorados solo "peor" no se sugieren; aviso "no es una recomendación clínica" | Igual | Aprobada (A) | `support_suggestions_test.dart` |
+| 14 | Cambio de cuenta | Otra cuenta en el mismo teléfono | Sin acceso a datos ni cola anteriores | Igual | Aprobada (A+B) | Emulador 13 |
+| 15 | Accesos no autorizados y revocación | Docente sin vínculo; vínculo retirado | Rechazado; pierde acceso de inmediato | Igual | Aprobada (B) | Emulador 14, 15 |
+| 16 | Aviso al niño "va en camino" | Cambio de estado | Aviso con el nombre del adulto; no se repite sin cambio de estado | Igual | Aprobada (B) | Emulador (child_status) 1–4 |
+| S1 | Emparejar sensor | Código del puente; otra docente; uid inventado | Solo quien administra la clase, con código vigente (30 min) que se consume | Igual | Aprobada (B) | Emulador S1, P1 |
+| S2 | Lectura válida | Valores normales y faltantes como `null` | Se publica; la docente la ve; hora del servidor | Igual | Aprobada (B) | Emulador S2 |
+| S3 | Lectura inválida | 150 °C, −3 %, sonido 300, estado inventado, campo "audio", hora futura | Rechazadas por el servidor | Igual | Aprobada (B+C) | Emulador S3, P3; unitaria 2 |
+| S4 | Otro puente / otra clase / desvincular | — | Rechazado; tras desvincular no publica | Igual | Aprobada (B) | Emulador S4, P6, P7 |
+| S5 | Sin duplicados | Reenvío de la misma ventana | Una sola entrada de historial | Igual | Aprobada (B+C) | Emulador S5, P2; unitaria 6 |
+| S6 | Lectura ajena | Otra docente, anónimo | Rechazado | Igual | Aprobada (B) | Emulador S6 |
+| S7 | Contexto en la solicitud | Copia exacta, cercana en el tiempo, una vez, solo docentes de la clase | Se acepta solo así | Igual | Aprobada (B) | Emulador S7 |
+| S8 | Sin internet en el puente | Error de red | Queda en cola, reintenta, envía al volver sin duplicar | Igual | Aprobada (B+C) | Emulador P4; unitaria 6 |
+| S9 | Retención | Entradas antiguas | El puente las borra | Igual | Aprobada (B) | Emulador P5 |
+| S10 | Pantalla de ambiente | Reciente, desactualizado, sin datos, sin conexión, desconectado, faltantes, simulado | Texto en cada estado; "Sin dato" en lugar de 0; sonido "N de 100 (no dB)" | Igual | Aprobada (A) | `environment_test.dart` |
+| S11 | Solicitud sin datos de ambiente | Sin sensor o sin nube | "Sin datos ambientales disponibles"; la solicitud no se bloquea | Igual | Aprobada (A) | `environment_test.dart` |
+| S12 | Registro del puente | Correos y tokens en mensajes | Se ocultan | Igual | Aprobada (C) | unitaria 7 |
 
-## Errores encontrados y acción correctiva
+## F. Guion de pruebas físicas (pendiente)
+
+Ejecutar con el APK 1.0.3, las reglas de esta entrega desplegadas
+(`docs/PUBLICACION.md`), dos teléfonos Android (A docente, B familia), la
+computadora del aula con el puente y el Arduino conectado. Anotar lo que se
+observa; no marcar como aprobado lo que no se vio. Usar nombres ficticios.
+
+| ID | Condiciones | Pasos | Esperado | Obtenido | Estado | Evidencia |
+|---|---|---|---|---|---|---|
+| F1 | A y B con internet, cuentas verificadas | Recorrido de invitación (`DEMO_DOS_TELEFONOS.md` pasos 1–11) | Igual a la demo | | Pendiente de ejecución física | |
+| F2 | B en el perfil del niño | Solicitud normal y urgente (confirmar) | A la recibe en tiempo real; urgente marcada | | Pendiente de ejecución física | |
+| F3 | B en modo avión | Comunicar, cerrar la app, reabrir, quitar modo avión | Se envía una sola vez | | Pendiente de ejecución física | |
+| F4 | A atiende | Vista → En camino → Resuelta; B valora "Me siento igual" | B ve el aviso "va en camino"; A ve la valoración separada de su nota | | Pendiente de ejecución física | |
+| F5 | Firmware cargado | Monitor serie a 115200 | Líneas `MV1;…` cada 2 s con valores plausibles | | Pendiente de ejecución física | |
+| F6 | Puente registrado | `emparejar` y vincular desde A | A ve "Sensor vinculado"; el puente detecta la asignación | | Pendiente de ejecución física | |
+| F7 | Puente ejecutando | Esperar 2 min | A ve temperatura, humedad, sonido y "Datos recientes" | | Pendiente de ejecución física | |
+| F8 | — | Aplaudir / hablar cerca del micrófono durante 1 min | El sonido relativo sube respecto a silencio (no se esperan dB) | | Pendiente de ejecución física | |
+| F9 | — | Desconectar el USB del Arduino | En ≤ 1 min: "Arduino desconectado"; al reconectar vuelve solo | | Pendiente de ejecución física | |
+| F10 | — | Quitar internet a la PC 5 min y devolverlo | A ve "Datos desactualizados"; luego se ponen al día sin duplicados | | Pendiente de ejecución física | |
+| F11 | — | Desconectar el DHT22 | Temperatura y humedad "Sin dato" (nunca 0); estado parcial | | Pendiente de ejecución física | |
+| F12 | Puente con datos | B envía una solicitud; A la abre | El detalle muestra el contexto ambiental con hora medida y hora de la solicitud | | Pendiente de ejecución física | |
+| F13 | — | A desvincula el sensor | El puente deja de publicar (aviso en `puente.log`) | | Pendiente de ejecución física | |
+| F14 | — | B (familia) intenta ver el ambiente | No aparece la sección | | Pendiente de ejecución física | |
+| F15 | A sin internet | Abrir el panel | Tarjeta "Sin conexión", sin valores inventados | | Pendiente de ejecución física | |
+| F16 | Proyecto real | Correo de verificación y recuperación en Gmail | Llegan (revisar spam) | | Pendiente de ejecución física | |
+| F17 | — | Escanear el QR con la cámara | Se rellena el código | | Pendiente de ejecución física | |
+
+## Errores encontrados y acción correctiva (esta entrega)
 
 | Hallazgo | Causa | Acción |
 |---|---|---|
-| "El código no existe" con `X49XVHGA` entre dos teléfonos | Sin `firebase_options.dart` válido la app usa la base local; el código solo existía en el teléfono que lo generó | Aviso visible en modo local en "Tengo un código" y al compartir; mensaje de error que no afirma la causa. La solución real es configurar Firebase (pendiente: requiere tu cuenta) |
-| El campo del código se cortaba en 8 caracteres | `maxLength: 8` antes de normalizar: `X49X-VHGA` perdía la última letra | `maxLength: 12` y normalización |
-| Solicitudes de unión duplicadas con dos toques | La comprobación de "pendiente" se hacía fuera de la transacción | Id determinista (`uid_grupo_niño`) comprobado dentro de la transacción |
-| Rama heredada de reglas permitía unirse con códigos del sistema antiguo (`invitations`) | Compatibilidad con la versión anterior | Eliminada: solo las Cloud Functions agregan miembros |
-| El estado de una solicitud podía retroceder o cambiarse sin dejar rastro | Reglas sin orden de estados | Orden `new < seen < attending < resolved`, firma con uid y hora del servidor, historial `events/` inmutable |
-| Cerrar sesión borraba solicitudes pendientes; la cola era común a todas las cuentas | Una sola clave local | Cola por cuenta, se conserva al cerrar sesión y solo la envía esa cuenta; migración de la cola anterior |
-| Mis propias pruebas listaban `join_requests` sin filtro | Error de la prueba (las reglas lo rechazan, correctamente) | La prueba usa la misma consulta filtrada que la app |
+| `storage.rules` consultaba la base `(default)` | La app usa la base `mivoz` | Ruta cambiada a `/databases/mivoz/…` (pendiente comprobar en el proyecto real) |
+| "Sin respuesta" podía leerse como resultado | Etiqueta ambigua | "Sin valoración" cuando el niño no respondió; "Prefirió no responder" si eligió no hacerlo |
+| La sección de sensores desplazaba la lista de alumnos en modo local | Se mostraba sin nube | Solo se muestra con la nube configurada |
+| Prueba S2 fallaba a veces | Dos publicaciones en el mismo segundo comparten id de historial (la regla de no duplicar actúa, correctamente) | La prueba usa ventanas distintas |
+| Errores de prueba propios al editar reglas (`$'` en reemplazos) | Script de edición | Reglas restauradas y reaplicadas; suites completas repetidas |
+
+Hallazgos de entregas anteriores: ver el historial de git y `docs/CAMBIOS.md`.

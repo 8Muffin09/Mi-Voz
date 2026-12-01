@@ -1,0 +1,7 @@
+Ejecutado: 30/11/2026 · Flutter 3.47.7 · Windows 11
+flutter test (suite completa)
+34:19 +227 ~3: All tests passed!
+Compiling lib\main.dart for the Web...                             87.2s
+√ Built build\web
+
+[exited with code 0]

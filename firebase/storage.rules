@@ -17,7 +17,7 @@ service firebase.storage {
     function isChildMember(childId) {
       return request.auth != null
         && request.auth.uid in firestore.get(
-          /databases/(default)/documents/children/$(childId)).data.memberUids;
+          /databases/mivoz/documents/children/$(childId)).data.memberUids;
     }
 
     match /children/{childId}/pictograms/{fileName} {

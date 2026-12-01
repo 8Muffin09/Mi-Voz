@@ -123,19 +123,9 @@ flutter analyze
 flutter test
 ```
 
-206 pruebas de Dart: construcción de frases, vocabulario y favoritos, permisos y roles,
-destinatario responsable, modelos, repositorios demo, cola sin conexión,
-historial, registro de familia y docente, creación y edición de perfiles y
-avatares, selección y cambio de perfil, cambio de cuenta y cierre de sesión,
-panel docente, familias y clases, invitaciones (caducidad, revocación, usos,
-duplicados, aprobación, bloqueo por intentos, sin conexión), regla de avisos
-sin acompañante, estados honestos del envío, cola con reintentos, tutorial
-interactivo sin efectos en los datos, pautas de accesibilidad (tamaño de
-zonas táctiles, etiquetas, contraste), texto al 200 %, suscripciones que no
-se reabren e historial por bloques, eliminación de la cuenta (clases, familias y
-vínculos), avisos sin notificaciones push, protección de
-alumnos no autorizados y de la administración, pantalla de carga y
-preferencias de sonido.
+227 pruebas de Dart (frases, permisos, invitaciones, solicitudes y sus
+estados, cola sin conexión, valoración del apoyo, sugerencias, ambiente del
+aula, accesibilidad, entre otras). Todas aprobadas el 30/11/2026.
 
 Prueba de punta a punta en un emulador o teléfono (modo local):
 
@@ -148,17 +138,15 @@ flutter test integration_test/fase5_test.dart -d <dispositivo>
 Estas pruebas borran los datos de Mi Voz del dispositivo: úsalas en un
 emulador, no en un teléfono con datos reales.
 
-Reglas de Firestore y Cloud Functions contra los **emuladores** de Firebase
-(14 recorridos entre dispositivos independientes: registro, verificación de
-correo, invitaciones por código, aprobación, solicitudes y sus estados,
-valoración del apoyo, cambio de cuenta, accesos no autorizados y
-revocación). Requiere Java 11+ y Node 22:
+Reglas de Firestore y programa puente contra los **emuladores** de Firebase
+(34 recorridos con sesiones independientes: registro, verificación,
+invitaciones, aprobación, solicitudes, valoración, accesos no autorizados,
+sensores y puente). Requiere Java 11+ y Node 22:
 
 ```bash
-cd functions && npm install && cd ..
 cd firebase/tests && npm install && cd ../..
-firebase emulators:exec --project demo-mivoz --only auth,firestore \
-  "node --test --test-concurrency=1 firebase/tests/flows.test.mjs"
+cd tool/puente && npm install && npm test && cd ../..
+firebase emulators:exec --project demo-mivoz --only auth,firestore   "node --test --test-concurrency=1 firebase/tests/flows.test.mjs firebase/tests/child_status.test.mjs firebase/tests/sensors.test.mjs tool/puente/test/emulator.test.mjs"
 ```
 
 Resultados y matriz de criterios: [docs/PRUEBAS_Y_RESULTADOS.md](docs/PRUEBAS_Y_RESULTADOS.md).
@@ -171,18 +159,37 @@ Estado y pendientes: [docs/ESTADO_Y_PENDIENTES.md](docs/ESTADO_Y_PENDIENTES.md).
 Registro (rol en un desplegable) ──► users/{uid}  ──► "Revisa tu correo"
                                                        │ (el servidor exige
                                                        ▼  email_verified)
-Crear clase / familia ──► Invitar ──► createInvitation (función) ──► código + QR
-                                                       │
-Otro teléfono: Tengo un código ──► previewInvitation ──► redeemInvitation
-   (transacción: vigencia, usos, duplicados) ──► unión directa o join_requests
-   ──► reviewJoinRequest (solo quien administra el grupo)
+Crear clase / familia ──► Invitar ──► group_invitations/{código} + QR
+                                                       │  (validado por las reglas)
+Otro teléfono: Tengo un código ──► vista previa ──► canje en transacción
+   (vigencia con hora del servidor, usos, sin duplicados) ──► join_requests
+   ──► aprobación (solo quien administra el grupo)
                                                        │
 Niño: pictogramas ──► COMUNICAR ──► cola local por cuenta ──► Firestore
    children/{id}/communication_requests/{rid}  (estado new)
    ──► adulto: Vista ─► En atención ─► Resuelta (+ apoyo brindado)
        cada paso deja events/{eid} (inmutable)
    ──► niño: "¿Cómo te sientes ahora?" (opcional) ──► childFeedback
+   ──► docente de la clase: copia del ambiente del aula (si hay sensor)
 ```
+
+## Ambiente del aula (sensores)
+
+```
+Arduino (DHT22 + MAX4466) ──USB──► programa puente (PC del aula, Node.js)
+   ──► Firestore: classes/{id}/environment/latest + environment_history
+   ──► panel docente "Ambiente del aula" y contexto en cada solicitud
+```
+
+Temperatura (°C), humedad (%) y un **indicador relativo de sonido (0–100,
+no decibeles)**; no se graba audio. Las mediciones describen el ambiente,
+no el estado del niño; los umbrales son orientativos y configurables. Solo
+lo ven las docentes de la clase. El hardware está **pendiente de
+confirmar** (modelo de placa y cableado).
+
+- Puente: [docs/PUENTE_SENSORES.md](docs/PUENTE_SENSORES.md)
+- Formato de datos: [docs/SENSORES_FORMATO.md](docs/SENSORES_FORMATO.md)
+- Cableado y firmware: [docs/HARDWARE_PENDIENTE.md](docs/HARDWARE_PENDIENTE.md)
 
 ## Imagen, icono y melodía
 
@@ -229,6 +236,7 @@ lib/
 │   ├── profiles/              Perfiles, selector, vínculos con invitación, responsable
 │   ├── child/                 Experiencia del niño (pictogramas, frase, urgente)
 │   ├── adult/                 Panel de familia, solicitudes, detalle
+│   ├── environment/           Ambiente del aula (sensores, vigencia, umbrales)
 │   ├── communication/         Solicitudes, cola offline, servicio de envío
 │   ├── pictograms/            Catálogo, gramática, vocabulario, administración
 │   ├── notifications/         FCM, avisos internos
@@ -239,18 +247,43 @@ lib/
 └── models/                    Modelos con serialización
 branding/                      Imágenes originales (no se empaquetan)
 tool/                          Generación de recursos (imágenes y melodía)
-firebase/                      firestore.rules, storage.rules, índices
-functions/                     Cloud Functions (envío de push, limpieza)
+firebase/                      firestore.rules, storage.rules, índices, pruebas
+functions/                     Cloud Functions opcionales (push; requieren Blaze)
+tool/puente/                   Programa puente Arduino → Firestore (Node.js)
+hardware/arduino/              Firmware borrador de los sensores
 ```
 
 Cada repositorio tiene una interfaz y dos implementaciones (demo y Firebase); el
 proveedor elige según la modalidad, así que las pantallas son las mismas.
+Detalle: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+## Documentación
+
+| Tema | Documento |
+|---|---|
+| Arquitectura y módulos | [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) |
+| Configuración de Firebase | [docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md) |
+| Reglas y permisos | [docs/REGLAS_Y_PERMISOS.md](docs/REGLAS_Y_PERMISOS.md) |
+| Programa puente | [docs/PUENTE_SENSORES.md](docs/PUENTE_SENSORES.md) |
+| Formato de datos de sensores | [docs/SENSORES_FORMATO.md](docs/SENSORES_FORMATO.md) |
+| Cableado y firmware (pendiente) | [docs/HARDWARE_PENDIENTE.md](docs/HARDWARE_PENDIENTE.md) |
+| Pruebas, resultados y guion físico | [docs/PRUEBAS_Y_RESULTADOS.md](docs/PRUEBAS_Y_RESULTADOS.md) |
+| Demostración en dos teléfonos | [docs/DEMO_DOS_TELEFONOS.md](docs/DEMO_DOS_TELEFONOS.md) |
+| Compatibilidad | [docs/PLATAFORMAS.md](docs/PLATAFORMAS.md) |
+| Estado, limitaciones y pendientes | [docs/ESTADO_Y_PENDIENTES.md](docs/ESTADO_Y_PENDIENTES.md) |
+| Publicación (comandos preparados) | [docs/PUBLICACION.md](docs/PUBLICACION.md) |
+| Registro de cambios | [docs/CAMBIOS.md](docs/CAMBIOS.md) |
+| Presupuesto (plantilla) | [docs/PRESUPUESTO.md](docs/PRESUPUESTO.md) |
+| Propuesta de valor | [docs/PROPUESTA_DE_VALOR.md](docs/PROPUESTA_DE_VALOR.md) |
+| APK y distribución | [docs/ANDROID_APK.md](docs/ANDROID_APK.md), [docs/DISTRIBUCION.md](docs/DISTRIBUCION.md) |
+| Privacidad (borrador) | [docs/PRIVACIDAD.md](docs/PRIVACIDAD.md) |
 
 ## Recursos gráficos y licencias
 
 - Imagen de la pantalla de carga e icono/logotipo: imágenes proporcionadas para
   el proyecto (`branding/`).
 - Melodía de bienvenida: original, generada por código en este proyecto.
-- Pictogramas y avatares: emojis del sistema (en Android, Noto Color Emoji,
-  SIL OFL 1.1) sobre fichas de diseño propio; los adultos pueden añadir fotos.
+- Pictogramas: ARASAAC (Sergio Palao, Gobierno de Aragón), CC BY-NC-SA 4.0
+  (uso no comercial; `assets/pictograms/ATRIBUCION.md`). Avatares: diseño
+  propio en SVG. Detalle: [docs/RECURSOS_VISUALES.md](docs/RECURSOS_VISUALES.md).
 - Tipografía: Atkinson Hyperlegible (SIL OFL 1.1, `assets/fonts/OFL.txt`).

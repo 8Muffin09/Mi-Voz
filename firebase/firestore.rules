@@ -395,7 +395,7 @@ service cloud.firestore {
           && request.resource.data.message.size() <= 300
           && request.resource.data.serverReceivedAt == request.time
           && !request.resource.data.keys().hasAny([
-            'notification', 'supportProvided', 'childFeedback'
+            'notification', 'supportProvided', 'childFeedback', 'environment'
           ]);
 
         // (a) Cambio de estado (puede incluir el apoyo brindado y una nota).
@@ -426,7 +426,38 @@ service cloud.firestore {
             && request.resource.data.childFeedback
                 in ['better', 'same', 'worse', 'none']
             && request.resource.data.childFeedbackAt == request.time)
+          ||
+          // (d) Contexto ambiental: lo guarda una docente de una clase del
+          // niño, una sola vez, copiando exactamente un resumen medido entre
+          // 15 min antes y 5 min después de que el servidor recibió la
+          // solicitud.
+          (changedKeys().hasOnly(['environment'])
+            && resource.data.get('environment', null) == null
+            && validEnvironmentCopy(request.resource.data.environment))
         );
+
+        function validEnvironmentCopy(e) {
+          let h = get(/databases/$(database)/documents/classes/$(e.classId)/environment_history/$(e.entryId)).data;
+          return e.keys().hasOnly([
+              'classId', 'entryId', 'deviceId', 'temperatureC', 'humidityPct',
+              'soundLevel', 'soundPeak', 'measuredAt', 'source', 'status',
+              'attachedBy', 'attachedAt'
+            ])
+            && e.classId in get(childPath(childId)).data.get('classIds', [])
+            && uid() in get(classPath(e.classId)).data.teacherUids
+            && e.deviceId == h.deviceId
+            && e.temperatureC == h.temperatureC
+            && e.humidityPct == h.humidityPct
+            && e.soundLevel == h.soundLevel
+            && e.soundPeak == h.soundPeak
+            && e.measuredAt == h.measuredAt
+            && e.source == h.source
+            && e.status == h.status
+            && e.attachedBy == uid()
+            && e.attachedAt == request.time
+            && h.measuredAt >= resource.data.serverReceivedAt - duration.value(15, 'm')
+            && h.measuredAt <= resource.data.serverReceivedAt + duration.value(5, 'm');
+        }
 
         function validSupport() {
           return !changedKeys().hasAny(['supportProvided'])
@@ -716,6 +747,152 @@ service cloud.firestore {
           && request.resource.data.reviewedAt == request.time)
       );
       allow delete: if false;
+    }
+
+    // ------------------------------------------------- sensores del aula
+    // Arduino → USB → programa puente (PC) → Firestore. El puente usa su
+    // propia cuenta de Firebase Auth (sin credenciales administrativas):
+    // 1) crea un código de emparejamiento (30 min) con su uid;
+    // 2) quien administra la clase lo canjea y asigna el sensor a su clase;
+    // 3) el puente solo puede publicar en la clase de su sensor.
+    // Las lecturas describen el ambiente; no se graba ni se envía audio.
+
+    function sensorPath(deviceId) {
+      return /databases/$(database)/documents/sensor_devices/$(deviceId);
+    }
+
+    function pairingPath(code) {
+      return /databases/$(database)/documents/sensor_pairings/$(code);
+    }
+
+    // El puente con sesión es el del sensor asignado (y activo) a la clase.
+    function isBridgeFor(deviceId, classId) {
+      let dev = get(sensorPath(deviceId)).data;
+      return signedIn() && dev.bridgeUid == uid()
+        && dev.classId == classId && dev.enabled == true;
+    }
+
+    function isClassTeacher(classId) {
+      return signedIn() && uid() in get(classPath(classId)).data.teacherUids;
+    }
+
+    function optionalRange(d, key, low, high) {
+      return d.get(key, null) == null
+        || (d[key] is number && d[key] >= low && d[key] <= high);
+    }
+
+    function validReading(d, classId) {
+      return d.keys().hasOnly([
+          'deviceId', 'classId', 'status', 'source', 'temperatureC',
+          'humidityPct', 'soundLevel', 'soundPeak', 'samples',
+          'invalidSamples', 'windowStart', 'measuredAt', 'receivedAt'
+        ])
+        && d.classId == classId
+        && d.deviceId is string
+        && d.status in ['ok', 'partial', 'noSamples', 'disconnected']
+        && d.source in ['arduino', 'simulated']
+        && optionalRange(d, 'temperatureC', -40, 80)
+        && optionalRange(d, 'humidityPct', 0, 100)
+        && optionalRange(d, 'soundLevel', 0, 100)
+        && optionalRange(d, 'soundPeak', 0, 100)
+        && d.samples is int && d.samples >= 0 && d.samples <= 100000
+        && d.invalidSamples is int && d.invalidSamples >= 0
+        && d.windowStart is timestamp
+        && d.measuredAt is timestamp
+        && d.windowStart <= d.measuredAt
+        // Reloj de la PC razonable respecto a la hora del servidor.
+        && d.measuredAt <= request.time + duration.value(5, 'm')
+        && d.measuredAt >= request.time - duration.value(1, 'd')
+        && d.receivedAt == request.time;
+    }
+
+    match /sensor_pairings/{code} {
+      allow create: if signedIn()
+        && code.matches('^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$')
+        && request.resource.data.keys().hasOnly(['code', 'bridgeUid', 'label', 'createdAt'])
+        && request.resource.data.code == code
+        && request.resource.data.bridgeUid == uid()
+        && request.resource.data.label is string
+        && request.resource.data.label.size() <= 60
+        && request.resource.data.createdAt == request.time;
+      // Lo consulta por código exacto quien va a asignarlo (correo verificado).
+      allow get: if verified()
+        || (signedIn() && resource.data.bridgeUid == uid());
+      allow delete: if signedIn()
+        && (resource.data.bridgeUid == uid() || verified());
+      allow list, update: if false;
+    }
+
+    match /sensor_devices/{deviceId} {
+      function validThresholds(t) {
+        return t.keys().hasOnly([
+            'tempLowC', 'tempHighC', 'humidityLowPct', 'humidityHighPct',
+            'soundModerate', 'soundHigh'
+          ])
+          && t.tempLowC is number && t.tempHighC is number
+          && t.humidityLowPct is number && t.humidityHighPct is number
+          && t.soundModerate is number && t.soundHigh is number
+          && t.tempLowC < t.tempHighC
+          && t.humidityLowPct < t.humidityHighPct
+          && t.soundModerate >= 0 && t.soundModerate < t.soundHigh
+          && t.soundHigh <= 100;
+      }
+
+      allow read: if signedIn() && (
+        resource.data.bridgeUid == uid() || isClassTeacher(resource.data.classId)
+      );
+
+      // Asignar: quien administra la clase, con un código vigente, que se
+      // consume (borra) en el mismo lote.
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly([
+          'deviceId', 'classId', 'name', 'bridgeUid', 'pairingCode',
+          'assignedBy', 'assignedAt', 'enabled', 'thresholds'
+        ])
+        && request.resource.data.deviceId == deviceId
+        && isClassOwner(request.resource.data.classId)
+        && request.resource.data.assignedBy == uid()
+        && request.resource.data.assignedAt == request.time
+        && request.resource.data.enabled == true
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 40
+        && validThresholds(request.resource.data.thresholds)
+        && get(pairingPath(request.resource.data.pairingCode)).data.bridgeUid
+            == request.resource.data.bridgeUid
+        && request.time < get(pairingPath(request.resource.data.pairingCode)).data.createdAt
+            + duration.value(30, 'm')
+        && !existsAfter(pairingPath(request.resource.data.pairingCode));
+
+      allow update: if verified()
+        && isClassOwner(resource.data.classId)
+        && changedKeys().hasOnly(['name', 'enabled', 'thresholds'])
+        && validThresholds(request.resource.data.thresholds);
+
+      allow delete: if verified() && isClassOwner(resource.data.classId);
+    }
+
+    match /classes/{classId}/environment/{docId} {
+      allow read: if isClassTeacher(classId)
+        || (signedIn() && isBridgeFor(resource.data.deviceId, classId));
+      allow create, update: if docId == 'latest'
+        && isBridgeFor(request.resource.data.deviceId, classId)
+        && validReading(request.resource.data, classId);
+      allow delete: if isClassOwner(classId);
+    }
+
+    // Historial resumido (una entrada por ventana). El id incluye el sensor
+    // y el inicio de la ventana: reenviar no duplica. El puente borra lo que
+    // supera su política de retención (7 días por defecto).
+    match /classes/{classId}/environment_history/{entryId} {
+      allow read: if isClassTeacher(classId)
+        || (signedIn() && isBridgeFor(resource.data.deviceId, classId));
+      allow create: if isBridgeFor(request.resource.data.deviceId, classId)
+        && entryId.matches(request.resource.data.deviceId + '_[0-9]+')
+        && validReading(request.resource.data, classId);
+      allow update: if false;
+      allow delete: if isClassOwner(classId)
+        || (signedIn() && isBridgeFor(resource.data.deviceId, classId));
     }
 
     // ------------------------------------------------------- rate_limits

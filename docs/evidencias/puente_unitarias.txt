@@ -1,0 +1,59 @@
+Ejecutado: 30/11/2026 19:16
+TAP version 13
+# Subtest: línea válida
+ok 1 - línea válida
+  ---
+  duration_ms: 1.5935
+  type: 'test'
+  ...
+# Subtest: lecturas inválidas se descartan sin inventar valores
+ok 2 - lecturas inválidas se descartan sin inventar valores
+  ---
+  duration_ms: 0.2855
+  type: 'test'
+  ...
+# Subtest: sonido relativo 0–100 con escala configurable (no dB)
+ok 3 - sonido relativo 0–100 con escala configurable (no dB)
+  ---
+  duration_ms: 0.154
+  type: 'test'
+  ...
+# Subtest: resumen de una ventana: medianas, promedio, máximo y estado
+ok 4 - resumen de una ventana: medianas, promedio, máximo y estado
+  ---
+  duration_ms: 0.5293
+  type: 'test'
+  ...
+# Subtest: estados: parcial, sin muestras y desconectado (nunca ceros)
+ok 5 - estados: parcial, sin muestras y desconectado (nunca ceros)
+  ---
+  duration_ms: 0.2367
+  type: 'test'
+  ...
+# Subtest: cola sin internet: persiste, no duplica, limita tamaño y antigüedad
+ok 6 - cola sin internet: persiste, no duplica, limita tamaño y antigüedad
+  ---
+  duration_ms: 6.608
+  type: 'test'
+  ...
+# Subtest: el registro no escribe correos ni tokens
+ok 7 - el registro no escribe correos ni tokens
+  ---
+  duration_ms: 0.6316
+  type: 'test'
+  ...
+# Subtest: codificación de valores de Firestore y id de historial estable
+ok 8 - codificación de valores de Firestore y id de historial estable
+  ---
+  duration_ms: 1.2297
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 105.9342

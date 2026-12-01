@@ -14,6 +14,7 @@ import '../../../models/communication_request.dart';
 import '../../access/application/access_providers.dart';
 import '../../classes/application/classes_providers.dart';
 import '../../classes/presentation/classes_screen.dart';
+import '../../environment/presentation/environment_widgets.dart';
 import '../../invitations/presentation/invitation_widgets.dart';
 import '../../account/presentation/widgets/email_verification_banner.dart';
 import '../../adult/presentation/adult_home_screen.dart';
@@ -78,6 +79,11 @@ class TeacherHomeScreen extends ConsumerWidget {
                           : schoolLine,
                     ),
                     const EmailVerificationBanner(),
+                    // Ambiente de las aulas con sensor (si ninguna tiene,
+                    // no se muestra nada).
+                    for (final c
+                        in ref.watch(classesProvider).value ?? const [])
+                      if (!c.archived) EnvironmentCard(classroom: c),
                     if (demo) ...[
                       const SizedBox(height: 12),
                       const DemoBanner(),

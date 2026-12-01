@@ -1,0 +1,102 @@
+# Programa puente (Windows)
+
+Lee el Arduino por USB y publica en Firebase un resumen del ambiente del
+aula. Lo necesita **una computadora encendida en el aula**; los teléfonos
+solo leen Firestore. Código: `tool/puente/`.
+
+Está hecho en **Node.js** (el mismo que usa la CLI de Firebase) con la
+biblioteca `serialport`. No requiere Python.
+
+## 1. Instalar (una vez)
+
+1. Node.js 18 o superior: <https://nodejs.org> (versión LTS).
+2. En una terminal:
+   ```powershell
+   cd C:\proyectos\mi_voz\tool\puente
+   npm install
+   copy config.example.json config.json
+   ```
+3. Revisa `config.json`:
+
+| Clave | Para qué | Predeterminado |
+|---|---|---|
+| `projectId`, `apiKey`, `databaseId` | proyecto `mi-voz-fc416`, base `mivoz` (identificadores públicos de cliente) | ya escritos |
+| `puerto` | `"auto"` o el puerto, p. ej. `"COM5"` | `auto` |
+| `baudios` | debe coincidir con el firmware | 115200 |
+| `intervaloPublicacionSegundos` | cada cuánto publicar (mín. 30) | 60 |
+| `sonidoEscalaCompleta` | cuentas del ADC que equivalen a 100 | 600 |
+| `retencionDias` | días de historial (1–30) | 7 |
+| `etiqueta` | nombre de esta computadora | `Computadora del aula` |
+
+`node puente.mjs puertos` lista los puertos serie para elegir el del
+Arduino.
+
+## 2. Cuenta del puente (una vez)
+
+```powershell
+node puente.mjs registrar
+```
+
+Pide un **correo dedicado al sensor** (no el de una persona) y una
+contraseña. Crea una cuenta normal de Firebase Auth: el puente **no usa
+credenciales administrativas** y todo lo que escribe pasa por las reglas.
+Guarda solo un token de renovación en `credenciales.json` (no la
+contraseña). Ese archivo no se sube a git: protégelo como una contraseña.
+
+## 3. Vincular con la clase
+
+```powershell
+node puente.mjs emparejar
+```
+
+Muestra un código (p. ej. `QK7M-2DPR`, vence en 30 min). La docente, en Mi
+Voz: **Clases → (su clase) → Vincular sensor** y escribe el código. Solo
+quien administra la clase puede hacerlo. El puente detecta la asignación.
+
+## 4. Ejecutar
+
+```powershell
+node puente.mjs ejecutar
+```
+
+- Reconecta el Arduino solo (si se desconecta, reintenta cada 5 s y publica
+  `status: disconnected`).
+- Sin internet guarda los resúmenes en `pendientes.json` y reintenta con
+  espera creciente (hasta 5 min); al volver los envía sin duplicar.
+- Cada 10 min revisa la asignación: si la docente desvincula el sensor,
+  deja de publicar.
+- Registro en `puente.log` (rota a 1 MB) sin correos ni tokens.
+
+Para probar sin Arduino: `node puente.mjs ejecutar --simular`. Publica
+**datos de prueba** marcados `source: simulated`; la app los muestra como
+"DATOS DE PRUEBA". No lo uses en una demostración como si fueran reales.
+
+### Iniciar con Windows (opcional)
+
+Programador de tareas → Crear tarea → Desencadenador "Al iniciar sesión" →
+Acción: programa `node`, argumentos `puente.mjs ejecutar`, iniciar en
+`C:\proyectos\mi_voz\tool\puente`.
+
+## 5. Pruebas
+
+```powershell
+cd tool\puente
+npm test                       # protocolo, resúmenes, cola, registro
+```
+
+Contra los emuladores (desde la raíz del proyecto, con
+`firebase/tests/node_modules` instalado):
+
+```powershell
+firebase.cmd emulators:exec --project demo-mivoz --only auth,firestore "node --test --test-concurrency=1 tool/puente/test/emulator.test.mjs"
+```
+
+## 6. Problemas frecuentes
+
+| Mensaje | Qué hacer |
+|---|---|
+| `Sin Arduino: no se encontró…` | Revisa el cable USB; usa `puertos` y pon el puerto en `config.json` |
+| `Sensor sin asignar` | Ejecuta `emparejar` y que la docente lo vincule |
+| `Firebase rechazó la publicación` | El sensor se desvinculó o está desactivado |
+| `La sesión del puente no es válida` | Ejecuta `registrar` de nuevo (mismo correo) |
+| `Sin internet: N pendientes` | Normal: se enviarán al volver la conexión |

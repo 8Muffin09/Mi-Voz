@@ -1,0 +1,16 @@
+{
+  "name": "mi-voz-puente",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Puente Arduino (USB) → Firebase para el ambiente del aula de Mi Voz.",
+  "type": "module",
+  "bin": { "mi-voz-puente": "puente.mjs" },
+  "scripts": {
+    "test": "node --test test/unit.test.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@serialport/parser-readline": "^12.0.0",
+    "serialport": "^12.0.0"
+  }
+}
