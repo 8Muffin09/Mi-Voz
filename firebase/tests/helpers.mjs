@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
 
-export const PROJECT = 'demo-mivoz';
+export const PROJECT = process.env.MIVOZ_TEST_PROJECT ?? 'demo-mivoz';
 const HOST = '127.0.0.1';
 const AUTH = `http://${HOST}:9099`;
 const FIRESTORE = `http://${HOST}:8080`;

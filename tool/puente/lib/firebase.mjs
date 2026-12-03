@@ -8,14 +8,6 @@ export class AuthError extends Error {}
 export class PermissionError extends Error {}
 export class AlreadyExistsError extends Error {}
 
-const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-export function randomCode(random = Math.random) {
-  let c = '';
-  for (let i = 0; i < 8; i++) c += ALPHABET[Math.floor(random() * ALPHABET.length)];
-  return c;
-}
-
 // ------------------------------------------------- valores de Firestore
 
 export function encode(value) {
@@ -180,26 +172,21 @@ export class FirebaseClient {
   // ------------------------------------------------------- operaciones
 
   /** Código de emparejamiento para que la docente asigne el sensor. */
-  async createPairing(label) {
-    for (let i = 0; i < 5; i++) {
-      const code = randomCode();
-      try {
-        await this.commit([
-          {
-            update: {
-              name: this.docName(`sensor_pairings/${code}`),
-              fields: encodeFields({ code, bridgeUid: this.uid, label }),
-            },
-            updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
-            currentDocument: { exists: false },
-          },
-        ]);
-        return code;
-      } catch (e) {
-        if (!(e instanceof AlreadyExistsError) && !/FAILED_PRECONDITION|NOT_FOUND/.test(e.message)) throw e;
-      }
-    }
-    throw new Error('No se pudo generar un código de emparejamiento.');
+  /**
+   * Anuncia este puente como "sensor disponible" para que una docente lo
+   * elija en Mi Voz (sin códigos). Se renueva mientras no tenga clase: las
+   * reglas solo aceptan anuncios de menos de 30 minutos.
+   */
+  async announce(label) {
+    await this.commit([
+      {
+        update: {
+          name: this.docName(`sensor_pairings/${this.uid}`),
+          fields: encodeFields({ bridgeUid: this.uid, label: String(label).slice(0, 60) || 'Sensor del aula' }),
+        },
+        updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      },
+    ]);
   }
 
   /** Sensor asignado a este puente (o `null`). */

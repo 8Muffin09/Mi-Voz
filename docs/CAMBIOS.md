@@ -13,6 +13,16 @@ Sin desplegar ni publicar: los comandos están en `docs/PUBLICACION.md`.
   validadas (rangos, campos, hora del servidor), lectura solo para docentes
   de la clase.
 
+- Vincular sensor **sin código de 8 caracteres**: el puente se anuncia como
+  disponible y la docente lo elige de una lista (anuncios de < 30 min,
+  solo cuentas verificadas; el anuncio se consume al vincular).
+
+### Desarrollo
+- `--dart-define=MIVOZ_EMULADORES=10.0.2.2` conecta la app de depuración a
+  los emuladores de Firebase de la computadora (no afecta a la versión de
+  publicación). `firebase/tests/demo_datos.mjs` crea una docente y una clase
+  ficticias en el emulador.
+
 ### Solicitudes y valoraciones
 - "Sin valoración" cuando el alumno no respondió; "Prefirió no responder"
   cuando lo eligió. La respuesta del alumno se muestra aparte de la nota del

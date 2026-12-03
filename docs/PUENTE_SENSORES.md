@@ -67,13 +67,20 @@ contraseña). Ese archivo no se sube a git: protégelo como una contraseña.
 
 ## 3. Vincular con la clase
 
-```powershell
-node puente.mjs emparejar
-```
+**No hay códigos que copiar.** Basta con dejar el puente en marcha
+(`node puente.mjs ejecutar`, paso 4): mientras no tiene clase se anuncia
+como disponible con el nombre de `config.json` (`"etiqueta"`, p. ej.
+"Computadora del aula 1.º A") y renueva el anuncio cada 5 min.
 
-Muestra un código (p. ej. `QK7M-2DPR`, vence en 30 min). La docente, en Mi
-Voz: **Clases → (su clase) → Vincular sensor** y escribe el código. Solo
-quien administra la clase puede hacerlo. El puente detecta la asignación.
+La docente, en Mi Voz: **Clases → (su clase) → Vincular sensor**, elige ese
+nombre en la lista y pulsa **Vincular**. La lista solo muestra puentes sin
+clase anunciados en los últimos 30 min; solo quien administra la clase, con
+correo verificado, puede vincular, y el anuncio se borra en el mismo paso
+(nadie más puede elegirlo después). El puente detecta la asignación en
+≈ 15 s y empieza a publicar.
+
+`node puente.mjs emparejar` hace lo mismo sin publicar: se anuncia y espera
+hasta 30 min a que alguien lo elija.
 
 ## 4. Ejecutar
 
@@ -117,12 +124,28 @@ Contra los emuladores (desde la raíz del proyecto, con
 firebase.cmd emulators:exec --project demo-mivoz --only auth,firestore "node --test --test-concurrency=1 tool/puente/test/emulator.test.mjs"
 ```
 
+### Demostración completa en la computadora (sin tocar el proyecto real)
+
+1. Emuladores: `firebase.cmd emulators:start --project mi-voz-fc416 --only auth,firestore`
+   (solo locales; no escriben en la nube).
+2. Datos ficticios: `$env:MIVOZ_TEST_PROJECT='mi-voz-fc416'; node firebase/tests/demo_datos.mjs`
+   (docente `docente.demo@ejemplo.test` / `demo-1234`, clase "1.º A (demo)").
+3. Puente con un `config.json` aparte que añada
+   `"emuladorAuth": "127.0.0.1:9099", "emuladorFirestore": "127.0.0.1:8080"`;
+   `registrar` con una cuenta ficticia y luego `ejecutar --config <ruta>`.
+4. App de depuración en el emulador de Android:
+   `flutter run --dart-define=MIVOZ_EMULADORES=10.0.2.2`.
+5. Entrar como la docente demo → la clase → **Vincular sensor** → elegir la
+   computadora → **Vincular**; en ≈ 15–30 s aparecen las lecturas y se
+   puede usar **Iluminación → Ajustar**.
+
 ## 6. Problemas frecuentes
 
 | Mensaje | Qué hacer |
 |---|---|
 | `Sin Arduino: no se encontró…` | Revisa el cable USB; usa `puertos` y pon el puerto en `config.json` |
-| `Sensor sin asignar` | Ejecuta `emparejar` y que la docente lo vincule |
+| `Sensor disponible como "…"` | Normal: la docente debe elegir ese nombre en Vincular sensor |
+| La lista de Vincular sensor está vacía | Revisa que el puente esté en marcha y con internet; la cuenta de la docente debe estar verificada |
 | `Firebase rechazó la publicación` | El sensor se desvinculó o está desactivado |
 | Iluminación "Enviando al aula" que no cambia | Revisa que el puente esté en marcha y el Arduino conectado; cierra el Monitor serie del IDE |
 | `La sesión del puente no es válida` | Ejecuta `registrar` de nuevo (mismo correo) |

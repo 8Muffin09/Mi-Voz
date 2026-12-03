@@ -16,7 +16,7 @@ import { FirebaseClient, NetworkError, PermissionError } from '../lib/firebase.m
 import { PendingQueue } from '../lib/queue.mjs';
 
 const cfg = {
-  projectId: 'demo-mivoz',
+  projectId: process.env.MIVOZ_TEST_PROJECT ?? 'demo-mivoz',
   apiKey: 'demo-key',
   databaseId: 'mivoz',
   authEmulator: '127.0.0.1:9099',
@@ -44,18 +44,19 @@ async function setup() {
 
   const bridge = new FirebaseClient(cfg);
   await bridge.signUp(uniqueEmail('sensor'), 'clave1234');
-  const code = await bridge.createPairing('PC del aula');
+  await bridge.announce('PC del aula');
 
-  // La docente escribe el código en Mi Voz.
-  const pairing = await getDoc(doc(teacher.db, `sensor_pairings/${code}`));
-  const deviceId = `disp_${code.toLowerCase()}`;
+  // La docente ve el sensor disponible en la lista y lo elige (sin códigos).
+  const pairing = await getDoc(doc(teacher.db, `sensor_pairings/${bridge.uid}`));
+  assert.equal(pairing.get('label'), 'PC del aula');
+  const deviceId = `disp_${bridge.uid}`;
   const batch = writeBatch(teacher.db);
   batch.set(doc(teacher.db, `sensor_devices/${deviceId}`), {
     deviceId, classId, name: 'Sensor 1.º A', bridgeUid: pairing.get('bridgeUid'),
-    pairingCode: code, assignedBy: user.uid, assignedAt: serverTimestamp(), enabled: true,
+    pairingId: bridge.uid, assignedBy: user.uid, assignedAt: serverTimestamp(), enabled: true,
     thresholds: { tempLowC: 18, tempHighC: 27, humidityLowPct: 30, humidityHighPct: 70, soundModerate: 40, soundHigh: 70 },
   });
-  batch.delete(doc(teacher.db, `sensor_pairings/${code}`));
+  batch.delete(doc(teacher.db, `sensor_pairings/${bridge.uid}`));
   await batch.commit();
   return { teacher, user, classId, bridge, deviceId };
 }

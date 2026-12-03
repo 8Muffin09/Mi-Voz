@@ -81,7 +81,7 @@ environment/
 
 | Archivo | Función |
 |---|---|
-| `puente.mjs` | Comandos `puertos`, `registrar`, `emparejar`, `ejecutar [--simular]`; reconexión, intervalos, revisión de la asignación |
+| `puente.mjs` | Comandos `puertos`, `registrar`, `emparejar`, `ejecutar [--simular]`, `probar`; anuncio como disponible (sin códigos), reconexión, intervalos, revisión de la asignación |
 | `lib/protocol.mjs` | Lectura y validación de líneas `MV1` |
 | `lib/lighting.mjs` | Lleva la iluminación pedida al Arduino, reintenta sin confirmación e informa lo aplicado |
 | `lib/aggregate.mjs` | Resumen por ventana (medianas, sonido relativo, estado) |

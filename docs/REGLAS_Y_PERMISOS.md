@@ -24,7 +24,7 @@ rechaza.
 | Valoración del niño | Adulto vinculado (sesión del niño) | Valores permitidos: mejor, igual, peor, prefirió no responder; separada de la nota del adulto |
 | Copiar el contexto ambiental en una solicitud | Docente de una clase del niño | Copia exacta de una entrada del historial de esa clase, medida entre 15 min antes y 5 min después de la solicitud; solo una vez |
 | Crear código de emparejamiento | Cuenta del puente (sesión propia) | Solo con su propio uid |
-| Vincular un sensor | Quien administra la clase, verificado | Código de < 30 min del mismo puente; se borra en el mismo lote |
+| Vincular un sensor | Quien administra la clase, verificado | Elige un anuncio del puente de < 30 min (`sensor_pairings/{uid del puente}`, solo lo escribe ese puente); el dispositivo es `disp_{uid}` y el anuncio se borra en el mismo lote |
 | Cambiar umbrales, desactivar, desvincular | Quien administra la clase | Umbrales coherentes |
 | Publicar lecturas | Solo el puente asignado y activo de esa clase | Campos y rangos fijos, sin campos extra (ni audio); `receivedAt` = hora del servidor; `measuredAt` ≤ 5 min en el futuro y ≤ 1 día atrás; historial solo de creación |
 | Leer el ambiente | Docentes de la clase (y el puente) | Las familias y otras cuentas, no |

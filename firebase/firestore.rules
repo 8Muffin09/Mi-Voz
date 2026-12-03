@@ -752,8 +752,10 @@ service cloud.firestore {
     // ------------------------------------------------- sensores del aula
     // Arduino → USB → programa puente (PC) → Firestore. El puente usa su
     // propia cuenta de Firebase Auth (sin credenciales administrativas):
-    // 1) crea un código de emparejamiento (30 min) con su uid;
-    // 2) quien administra la clase lo canjea y asigna el sensor a su clase;
+    // 1) mientras no tiene clase, se anuncia como "disponible"
+    //    (sensor_pairings/{su uid}, se renueva cada pocos minutos);
+    // 2) quien administra la clase lo elige de la lista de disponibles
+    //    (anunciados hace < 30 min) y lo asigna a su clase;
     // 3) el puente solo puede publicar en la clase de su sensor.
     // Las lecturas describen el ambiente; no se graba ni se envía audio.
 
@@ -761,8 +763,8 @@ service cloud.firestore {
       return /databases/$(database)/documents/sensor_devices/$(deviceId);
     }
 
-    function pairingPath(code) {
-      return /databases/$(database)/documents/sensor_pairings/$(code);
+    function pairingPath(bridgeUid) {
+      return /databases/$(database)/documents/sensor_pairings/$(bridgeUid);
     }
 
     // El puente con sesión es el del sensor asignado (y activo) a la clase.
@@ -814,21 +816,26 @@ service cloud.firestore {
         && d.receivedAt == request.time;
     }
 
-    match /sensor_pairings/{code} {
-      allow create: if signedIn()
-        && code.matches('^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$')
-        && request.resource.data.keys().hasOnly(['code', 'bridgeUid', 'label', 'createdAt'])
-        && request.resource.data.code == code
+    // Anuncio de un puente sin clase. Solo el propio puente lo escribe (su
+    // uid es el id); las docentes verificadas ven la lista para elegirlo.
+    match /sensor_pairings/{bridgeUid} {
+      allow create, update: if signedIn()
+        && bridgeUid == uid()
+        && request.resource.data.keys().hasOnly(['bridgeUid', 'label', 'createdAt'])
         && request.resource.data.bridgeUid == uid()
         && request.resource.data.label is string
+        && request.resource.data.label.size() > 0
         && request.resource.data.label.size() <= 60
         && request.resource.data.createdAt == request.time;
-      // Lo consulta por código exacto quien va a asignarlo (correo verificado).
-      allow get: if verified()
+      allow get, list: if verified()
         || (signedIn() && resource.data.bridgeUid == uid());
-      allow delete: if signedIn()
-        && (resource.data.bridgeUid == uid() || verified());
-      allow list, update: if false;
+      // Lo borra el propio puente o, al asignarlo, quien lo vincula (en el
+      // mismo lote en que crea el sensor de ese puente).
+      allow delete: if signedIn() && (
+        resource.data.bridgeUid == uid()
+        || (verified()
+          && getAfter(sensorPath('disp_' + bridgeUid)).data.bridgeUid == bridgeUid)
+      );
     }
 
     match /sensor_devices/{deviceId} {
@@ -854,7 +861,7 @@ service cloud.firestore {
       // consume (borra) en el mismo lote.
       allow create: if verified()
         && request.resource.data.keys().hasOnly([
-          'deviceId', 'classId', 'name', 'bridgeUid', 'pairingCode',
+          'deviceId', 'classId', 'name', 'bridgeUid', 'pairingId',
           'assignedBy', 'assignedAt', 'enabled', 'thresholds'
         ])
         && request.resource.data.deviceId == deviceId
@@ -866,11 +873,15 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 40
         && validThresholds(request.resource.data.thresholds)
-        && get(pairingPath(request.resource.data.pairingCode)).data.bridgeUid
+        // El sensor es el del puente elegido, que se anunció hace < 30 min;
+        // el anuncio se consume (borra) en el mismo lote.
+        && request.resource.data.pairingId == request.resource.data.bridgeUid
+        && deviceId == 'disp_' + request.resource.data.bridgeUid
+        && get(pairingPath(request.resource.data.bridgeUid)).data.bridgeUid
             == request.resource.data.bridgeUid
-        && request.time < get(pairingPath(request.resource.data.pairingCode)).data.createdAt
+        && request.time < get(pairingPath(request.resource.data.bridgeUid)).data.createdAt
             + duration.value(30, 'm')
-        && !existsAfter(pairingPath(request.resource.data.pairingCode));
+        && !existsAfter(pairingPath(request.resource.data.bridgeUid));
 
       allow update: if (verified()
           && isClassOwner(resource.data.classId)

@@ -50,9 +50,9 @@ aprobado lo que no viste.
 
 | # | Dónde | Acción | Resultado esperado |
 |---|---|---|---|
-| 22 | PC | `node puente.mjs registrar` (correo del sensor) y `node puente.mjs emparejar` | Código de emparejamiento |
-| 23 | A | Clase "1.º A" → Vincular sensor → escribir el código | "Sensor vinculado" |
-| 24 | PC | `node puente.mjs ejecutar` | "Arduino conectado en COMx"; publica cada minuto |
+| 22 | PC | `node puente.mjs registrar` (correo del sensor, una vez) y `node puente.mjs ejecutar` | "Arduino conectado en COMx" y "Sensor disponible como …" |
+| 23 | A | Clase "1.º A" → Vincular sensor → elegir el nombre de la computadora → Vincular | "Sensor vinculado" (sin escribir códigos) |
+| 24 | PC | Esperar ≈ 15 s | "Publicando para …"; publica cada minuto |
 | 25 | A | Panel docente, 1–2 min después | "Ambiente del aula": temperatura, humedad, sonido "N de 100 (relativo, no dB)", "Datos recientes" |
 | 26 | Aula | Hablar o aplaudir cerca del micrófono 1 min | El sonido relativo sube |
 | 27 | PC | Desconectar el USB del Arduino | "Arduino desconectado"; al reconectar vuelve solo |

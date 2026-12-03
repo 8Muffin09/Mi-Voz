@@ -127,6 +127,27 @@ class SensorDevice {
   );
 }
 
+/// Programa puente sin clase que se anunció como disponible
+/// (`sensor_pairings/{bridgeUid}`). La docente lo elige de una lista.
+class AvailableSensor {
+  const AvailableSensor({
+    required this.bridgeUid,
+    required this.label,
+    this.announcedAt,
+  });
+
+  final String bridgeUid;
+  final String label;
+  final DateTime? announcedAt;
+
+  factory AvailableSensor.fromMap(String id, Map<String, dynamic> map) =>
+      AvailableSensor(
+        bridgeUid: readString(map['bridgeUid']) ?? id,
+        label: readString(map['label']) ?? 'Sensor del aula',
+        announcedAt: parseDate(map['createdAt']),
+      );
+}
+
 /// Iluminación del aula: 6 LED en 3 zonas de dos, intensidad 0–100 %.
 ///
 /// [requested] es lo que pidió una docente en Mi Voz; [applied] lo que el

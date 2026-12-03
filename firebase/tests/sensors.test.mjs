@@ -12,7 +12,7 @@ import {
   newDevice, uniqueEmail, registerVerified, doc, getDoc, setDoc, writeBatch,
   serverTimestamp, createClass, createChild, requestData, rejects,
 } from './helpers.mjs';
-import { createInvitation, redeem, review, pendingFor, randomCode } from './invitations.mjs';
+import { createInvitation, redeem, review, pendingFor } from './invitations.mjs';
 
 const devices = [];
 function device(label) {
@@ -31,12 +31,12 @@ async function bridge() {
   return { phone: b, uid: cred.user.uid };
 }
 
-async function pairingCode(b) {
-  const code = randomCode();
-  await setDoc(doc(b.phone.db, `sensor_pairings/${code}`), {
-    code, bridgeUid: b.uid, label: 'PC del aula', createdAt: serverTimestamp(),
+/** El puente se anuncia como disponible (sin códigos): su uid es el id. */
+async function announce(b, label = 'PC del aula') {
+  await setDoc(doc(b.phone.db, `sensor_pairings/${b.uid}`), {
+    bridgeUid: b.uid, label, createdAt: serverTimestamp(),
   });
-  return code;
+  return b.uid;
 }
 
 async function teacherWithSensor() {
@@ -44,20 +44,20 @@ async function teacherWithSensor() {
   const user = await registerVerified(phone, { email: uniqueEmail('docente'), name: 'Ana', role: 'docente' });
   const classId = await createClass(phone, user, '1.º A', 'Ana');
   const b = await bridge();
-  const code = await pairingCode(b);
-  const deviceId = `disp_${code.toLowerCase()}`;
-  await claim(phone, user, classId, b, code, deviceId);
+  await announce(b);
+  const deviceId = `disp_${b.uid}`;
+  await claim(phone, user, classId, b, deviceId);
   return { phone, user, classId, b, deviceId };
 }
 
-function claim(phone, user, classId, b, code, deviceId) {
+function claim(phone, user, classId, b, deviceId = `disp_${b.uid}`) {
   const batch = writeBatch(phone.db);
   batch.set(doc(phone.db, `sensor_devices/${deviceId}`), {
-    deviceId, classId, name: 'Sensor 1.º A', bridgeUid: b.uid, pairingCode: code,
+    deviceId, classId, name: 'Sensor 1.º A', bridgeUid: b.uid, pairingId: b.uid,
     assignedBy: user.uid, assignedAt: serverTimestamp(), enabled: true,
     thresholds: { tempLowC: 18, tempHighC: 27, humidityLowPct: 30, humidityHighPct: 70, soundModerate: 40, soundHigh: 70 },
   });
-  batch.delete(doc(phone.db, `sensor_pairings/${code}`));
+  batch.delete(doc(phone.db, `sensor_pairings/${b.uid}`));
   return batch.commit();
 }
 
@@ -81,26 +81,45 @@ async function publish(b, classId, deviceId, extra = {}) {
   return id;
 }
 
-test('S1. Emparejar y asignar: solo quien administra la clase y con código vigente', async () => {
+test('S1. Sensores disponibles: el puente se anuncia y quien administra la clase lo elige', async () => {
   const phone = device('docente');
   const user = await registerVerified(phone, { email: uniqueEmail('docente'), name: 'Ana', role: 'docente' });
   const classId = await createClass(phone, user, '1.º A', 'Ana');
   const b = await bridge();
-  const code = await pairingCode(b);
+  await announce(b, 'Computadora del aula 1');
+
+  // Un puente no puede anunciarse con el uid de otro ni con datos extra.
+  const intruso = await bridge();
+  await rejects(setDoc(doc(intruso.phone.db, `sensor_pairings/${b.uid}`), {
+    bridgeUid: b.uid, label: 'Falso', createdAt: serverTimestamp(),
+  }));
+  await rejects(setDoc(doc(intruso.phone.db, `sensor_pairings/${intruso.uid}`), {
+    bridgeUid: intruso.uid, label: 'X', createdAt: serverTimestamp(), clase: classId,
+  }));
+
+  // La docente (correo verificado) ve la lista de sensores disponibles.
+  const list = await getDocs(collection(phone.db, 'sensor_pairings'));
+  assert.ok(list.docs.some((d) => d.id === b.uid && d.get('label') === 'Computadora del aula 1'));
+  // Una cuenta sin verificar (otro puente) no puede listar.
+  await rejects(getDocs(collection(intruso.phone.db, 'sensor_pairings')));
 
   // Otra docente no puede asignarlo a una clase que no es suya.
   const other = device('otra');
   const otherUser = await registerVerified(other, { email: uniqueEmail('otra'), name: 'Eva', role: 'docente' });
-  await rejects(claim(other, otherUser, classId, b, code, `disp_${code.toLowerCase()}`));
-  // No se puede inventar el uid del puente.
-  await rejects(claim(phone, user, classId, { uid: otherUser.uid }, code, `disp_${code.toLowerCase()}`));
+  await rejects(claim(other, otherUser, classId, b));
+  // Ni borrar el anuncio de un puente sin asignarlo.
+  await rejects(deleteDoc(doc(other.db, `sensor_pairings/${b.uid}`)));
+  // No se puede elegir un puente que no se anunció (uid inventado).
+  await rejects(claim(phone, user, classId, { uid: otherUser.uid }));
+  // El id del sensor debe corresponder al puente elegido.
+  await rejects(claim(phone, user, classId, b, 'disp_otro'));
 
-  await claim(phone, user, classId, b, code, `disp_${code.toLowerCase()}`);
-  // El código se consumió.
-  const gone = await getDoc(doc(phone.db, `sensor_pairings/${code}`));
+  await claim(phone, user, classId, b);
+  // El anuncio se consumió: ya no aparece como disponible.
+  const gone = await getDoc(doc(phone.db, `sensor_pairings/${b.uid}`));
   assert.equal(gone.exists(), false);
   // El puente ve su asignación (para saber en qué clase publicar).
-  const mine = await getDoc(doc(b.phone.db, `sensor_devices/disp_${code.toLowerCase()}`));
+  const mine = await getDoc(doc(b.phone.db, `sensor_devices/disp_${b.uid}`));
   assert.equal(mine.get('classId'), classId);
 });
 

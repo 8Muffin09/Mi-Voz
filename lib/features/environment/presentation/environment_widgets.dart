@@ -416,49 +416,11 @@ class SensorSettingsSection extends ConsumerWidget {
   final bool canManage;
 
   Future<void> _claim(BuildContext context, WidgetRef ref) async {
-    final code = TextEditingController();
-    final name = TextEditingController(text: 'Sensor de ${classroom.name}');
-    final ok = await showDialog<bool>(
+    final chosen = await showDialog<(AvailableSensor, String)>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Vincular sensor'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Escribe el código de 8 caracteres que muestra el programa '
-              'puente en la computadora conectada al Arduino. Vence en 30 '
-              'minutos.',
-            ),
-            TextField(
-              key: const Key('sensor-code'),
-              controller: code,
-              textCapitalization: TextCapitalization.characters,
-              maxLength: 12,
-              decoration: const InputDecoration(labelText: 'Código del sensor'),
-            ),
-            TextField(
-              key: const Key('sensor-name'),
-              controller: name,
-              maxLength: 40,
-              decoration: const InputDecoration(labelText: 'Nombre'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            key: const Key('sensor-claim'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Vincular'),
-          ),
-        ],
-      ),
+      builder: (context) => _ChooseSensorDialog(classroom: classroom),
     );
-    if (ok != true || !context.mounted) return;
+    if (chosen == null || !context.mounted) return;
     final user = ref.read(currentUserProvider);
     if (user == null) return;
     await runGuarded(
@@ -467,8 +429,8 @@ class SensorSettingsSection extends ConsumerWidget {
           .read(environmentRepositoryProvider)
           .claimDevice(
             classId: classroom.id,
-            pairingCode: code.text,
-            name: name.text,
+            sensor: chosen.$1,
+            name: chosen.$2,
             actor: user,
           ),
       success: 'Sensor vinculado con ${classroom.name}.',
@@ -616,6 +578,114 @@ class SensorSettingsSection extends ConsumerWidget {
 }
 
 /// Contexto ambiental guardado con una solicitud.
+/// Lista de sensores disponibles (programas puente encendidos y sin clase).
+/// La docente elige uno; no hace falta escribir ningún código.
+class _ChooseSensorDialog extends ConsumerStatefulWidget {
+  const _ChooseSensorDialog({required this.classroom});
+
+  final Classroom classroom;
+
+  @override
+  ConsumerState<_ChooseSensorDialog> createState() =>
+      _ChooseSensorDialogState();
+}
+
+class _ChooseSensorDialogState extends ConsumerState<_ChooseSensorDialog> {
+  AvailableSensor? _selected;
+  late final _name = TextEditingController(
+    text: 'Sensor de ${widget.classroom.name}',
+  );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sensors = ref.watch(availableSensorsProvider);
+    final list = sensors.value ?? const <AvailableSensor>[];
+    return AlertDialog(
+      title: const Text('Vincular sensor'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Elige la computadora del aula que tiene el Arduino conectado. '
+              'Aparece aquí cuando el programa puente está en marcha.',
+            ),
+            const SizedBox(height: 8),
+            if (sensors.isLoading && list.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (list.isEmpty)
+              const Padding(
+                key: Key('sensor-none-available'),
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'No hay sensores disponibles. Abre el programa puente en la '
+                  'computadora del aula (node puente.mjs ejecutar) y espera '
+                  'unos segundos.',
+                  style: TextStyle(color: AppColors.inkSoft),
+                ),
+              )
+            else
+              RadioGroup<String>(
+                groupValue: _selected?.bridgeUid,
+                onChanged: (v) => setState(
+                  () => _selected = list.firstWhere((s) => s.bridgeUid == v),
+                ),
+                child: Column(
+                  children: [
+                    for (final s in list)
+                      RadioListTile<String>(
+                        key: Key('sensor-option-${s.bridgeUid}'),
+                        value: s.bridgeUid,
+                        title: Text(s.label),
+                        subtitle: s.announcedAt == null
+                            ? null
+                            : Text(
+                                'Conectado a las ${formatTime(s.announcedAt!)}',
+                              ),
+                        secondary: const Icon(Icons.sensors_rounded),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                  ],
+                ),
+              ),
+            TextField(
+              key: const Key('sensor-name'),
+              controller: _name,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'Nombre del sensor en Mi Voz',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('sensor-claim'),
+          onPressed: _selected == null
+              ? null
+              : () => Navigator.pop(context, (_selected!, _name.text)),
+          child: const Text('Vincular'),
+        ),
+      ],
+    );
+  }
+}
+
 class RequestEnvironmentCard extends StatelessWidget {
   const RequestEnvironmentCard({
     super.key,

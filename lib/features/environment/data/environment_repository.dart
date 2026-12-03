@@ -17,11 +17,13 @@ abstract class EnvironmentRepository {
   /// Último resumen publicado (`null` si aún no hay).
   Stream<EnvironmentReading?> watchLatest(String classId);
 
-  /// Asigna a la clase el puente que mostró [pairingCode] (solo quien
-  /// administra la clase).
+  /// Programas puente sin clase que se anunciaron hace menos de 30 minutos.
+  Stream<List<AvailableSensor>> watchAvailableSensors();
+
+  /// Asigna a la clase el sensor elegido de la lista de disponibles.
   Future<SensorDevice> claimDevice({
     required String classId,
-    required String pairingCode,
+    required AvailableSensor sensor,
     required String name,
     required AppUser actor,
   });
@@ -62,9 +64,13 @@ class LocalEnvironmentRepository implements EnvironmentRepository {
   Stream<EnvironmentReading?> watchLatest(String classId) => Stream.value(null);
 
   @override
+  Stream<List<AvailableSensor>> watchAvailableSensors() =>
+      Stream.value(const []);
+
+  @override
   Future<SensorDevice> claimDevice({
     required String classId,
-    required String pairingCode,
+    required AvailableSensor sensor,
     required String name,
     required AppUser actor,
   }) => throw const AppException(_message);
@@ -127,41 +133,47 @@ class FirebaseEnvironmentRepository implements EnvironmentRepository {
           .map((d) => d.exists ? EnvironmentReading.fromMap(d.data()!) : null)
           .handleError((Object _) {}, test: (e) => e is FirebaseException);
 
+  /// Vigencia de un anuncio (la misma que exigen las reglas).
+  static const announceValidity = Duration(minutes: 30);
+
+  @override
+  Stream<List<AvailableSensor>> watchAvailableSensors() {
+    final since = DateTime.now().subtract(announceValidity);
+    return _db
+        .collection(pairings)
+        .where('createdAt', isGreaterThan: Timestamp.fromDate(since))
+        .orderBy('createdAt', descending: true)
+        .limit(20)
+        .snapshots()
+        .map(
+          (q) => [
+            for (final d in q.docs) AvailableSensor.fromMap(d.id, d.data()),
+          ],
+        )
+        .handleError((Object _) {}, test: (e) => e is FirebaseException);
+  }
+
   @override
   Future<SensorDevice> claimDevice({
     required String classId,
-    required String pairingCode,
+    required AvailableSensor sensor,
     required String name,
     required AppUser actor,
   }) async {
-    final code = pairingCode.trim().toUpperCase().replaceAll(
-      RegExp(r'[\s-]'),
-      '',
-    );
-    final pairingRef = _db.collection(pairings).doc(code);
+    final pairingRef = _db.collection(pairings).doc(sensor.bridgeUid);
+    final deviceId = 'disp_${sensor.bridgeUid}';
+    final device = {
+      'deviceId': deviceId,
+      'classId': classId,
+      'name': name.trim().isEmpty ? sensor.label : name.trim(),
+      'bridgeUid': sensor.bridgeUid,
+      'pairingId': sensor.bridgeUid,
+      'assignedBy': actor.uid,
+      'assignedAt': FieldValue.serverTimestamp(),
+      'enabled': true,
+      'thresholds': const EnvironmentThresholds().toMap(),
+    };
     try {
-      final pairing = await pairingRef.get(
-        const GetOptions(source: Source.server),
-      );
-      final data = pairing.data();
-      if (data == null) {
-        throw const AppException(
-          'No encontramos ese código de sensor. Revisa el que muestra el '
-          'programa puente o genera uno nuevo.',
-        );
-      }
-      final deviceId = 'disp_${code.toLowerCase()}';
-      final device = {
-        'deviceId': deviceId,
-        'classId': classId,
-        'name': name.trim().isEmpty ? 'Sensor del aula' : name.trim(),
-        'bridgeUid': data['bridgeUid'],
-        'pairingCode': code,
-        'assignedBy': actor.uid,
-        'assignedAt': FieldValue.serverTimestamp(),
-        'enabled': true,
-        'thresholds': const EnvironmentThresholds().toMap(),
-      };
       await (_db.batch()
             ..set(_db.collection(devices).doc(deviceId), device)
             ..delete(pairingRef))
@@ -174,8 +186,9 @@ class FirebaseEnvironmentRepository implements EnvironmentRepository {
       if (e.code == 'unavailable') throw const OfflineException();
       if (e.code == 'permission-denied') {
         throw const AppException(
-          'No se pudo vincular: el código venció (dura 30 minutos) o no '
-          'administras esta clase.',
+          'No se pudo vincular: el sensor ya no está disponible (quizá otra '
+          'clase lo eligió o el programa puente se cerró) o no administras '
+          'esta clase.',
         );
       }
       rethrow;

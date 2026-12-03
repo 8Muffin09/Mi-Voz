@@ -50,7 +50,7 @@ firebase.cmd emulators:exec --project demo-mivoz --only auth,firestore "node --t
 | 14 | Cambio de cuenta | Otra cuenta en el mismo teléfono | Sin acceso a datos ni cola anteriores | Igual | Aprobada (A+B) | Emulador 13 |
 | 15 | Accesos no autorizados y revocación | Docente sin vínculo; vínculo retirado | Rechazado; pierde acceso de inmediato | Igual | Aprobada (B) | Emulador 14, 15 |
 | 16 | Aviso al niño "va en camino" | Cambio de estado | Aviso con el nombre del adulto; no se repite sin cambio de estado | Igual | Aprobada (B) | Emulador (child_status) 1–4 |
-| S1 | Emparejar sensor | Código del puente; otra docente; uid inventado | Solo quien administra la clase, con código vigente (30 min) que se consume | Igual | Aprobada (B) | Emulador S1, P1 |
+| S1 | Vincular sensor (sin códigos) | Anuncio del puente; anuncio suplantado; cuenta sin verificar; otra docente; uid inventado; id distinto | Solo quien administra la clase, verificada, elige un anuncio de < 30 min que se borra en el mismo lote | Igual | Aprobada (B) | Emulador S1, P1; `environment_test` |
 | S2 | Lectura válida | Valores normales y faltantes como `null` | Se publica; la docente la ve; hora del servidor | Igual | Aprobada (B) | Emulador S2 |
 | S3 | Lectura inválida | 150 °C, −3 %, sonido 300, estado inventado, campo "audio", hora futura | Rechazadas por el servidor | Igual | Aprobada (B+C) | Emulador S3, P3; unitaria 2 |
 | S4 | Otro puente / otra clase / desvincular | — | Rechazado; tras desvincular no publica | Igual | Aprobada (B) | Emulador S4, P6, P7 |
@@ -80,7 +80,7 @@ observa; no marcar como aprobado lo que no se vio. Usar nombres ficticios.
 | F3 | B en modo avión | Comunicar, cerrar la app, reabrir, quitar modo avión | Se envía una sola vez | | Pendiente de ejecución física | |
 | F4 | A atiende | Vista → En camino → Resuelta; B valora "Me siento igual" | B ve el aviso "va en camino"; A ve la valoración separada de su nota | | Pendiente de ejecución física | |
 | F5 | Firmware cargado | Monitor serie a 115200 | Líneas `MV1;…` cada 2 s con valores plausibles | | Pendiente de ejecución física | |
-| F6 | Puente registrado | `emparejar` y vincular desde A | A ve "Sensor vinculado"; el puente detecta la asignación | | Pendiente de ejecución física | |
+| F6 | Puente registrado | Puente en marcha y elegirlo en Vincular sensor desde A | A ve "Sensor vinculado"; el puente detecta la asignación | | Pendiente de ejecución física | |
 | F7 | Puente ejecutando | Esperar 2 min | A ve temperatura, humedad, sonido y "Datos recientes" | | Pendiente de ejecución física | |
 | F8 | — | Aplaudir / hablar cerca del micrófono durante 1 min | El sonido relativo sube respecto a silencio (no se esperan dB) | | Pendiente de ejecución física | |
 | F9 | — | Desconectar el USB del Arduino | En ≤ 1 min: "Arduino desconectado"; al reconectar vuelve solo | | Pendiente de ejecución física | |

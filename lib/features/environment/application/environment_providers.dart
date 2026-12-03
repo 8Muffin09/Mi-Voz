@@ -35,3 +35,11 @@ final classEnvironmentFreshnessProvider =
         online: online,
       );
     });
+
+/// Programas puente que esperan ser vinculados a una clase (se usa solo
+/// mientras está abierto el diálogo "Vincular sensor").
+final availableSensorsProvider =
+    StreamProvider.autoDispose<List<AvailableSensor>>((ref) {
+      ref.watch(sessionUidProvider);
+      return ref.watch(environmentRepositoryProvider).watchAvailableSensors();
+    });

@@ -21,6 +21,30 @@ class _FakeEnvironment extends LocalEnvironmentRepository {
   final SensorDevice? device;
   final EnvironmentReading? reading;
   List<int>? sentLevels;
+  List<AvailableSensor> available = const [];
+  AvailableSensor? claimed;
+  String? claimedName;
+
+  @override
+  Stream<List<AvailableSensor>> watchAvailableSensors() =>
+      Stream.value(available);
+
+  @override
+  Future<SensorDevice> claimDevice({
+    required String classId,
+    required AvailableSensor sensor,
+    required String name,
+    required AppUser actor,
+  }) async {
+    claimed = sensor;
+    claimedName = name;
+    return SensorDevice(
+      deviceId: 'disp_${sensor.bridgeUid}',
+      classId: classId,
+      name: name,
+      enabled: true,
+    );
+  }
 
   @override
   Future<void> setLighting({
@@ -250,6 +274,75 @@ void main() {
         _FakeEnvironment(device: _device, reading: _reading(simulated: true)),
       );
       expect(find.byKey(const Key('environment-simulated')), findsOneWidget);
+    });
+  });
+
+  group('Vincular sensor sin códigos', () {
+    Future<void> pumpSection(WidgetTester tester, _FakeEnvironment repo) async {
+      final prefs = await demoPrefs();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...testOverrides(prefs),
+            environmentRepositoryProvider.overrideWithValue(repo),
+            currentUserProvider.overrideWithValue(
+              const AppUser(
+                uid: 'u',
+                email: 'docente@ejemplo.test',
+                displayName: 'Ana',
+                role: AdultRole.docente,
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: SensorSettingsSection(
+                  classroom: _class,
+                  canManage: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('sin puentes encendidos explica qué hacer', (tester) async {
+      await pumpSection(tester, _FakeEnvironment());
+      await tester.tap(find.byKey(const Key('sensor-add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sensor-none-available')), findsOneWidget);
+      expect(find.byKey(const Key('sensor-code')), findsNothing);
+      final claim = tester.widget<FilledButton>(
+        find.byKey(const Key('sensor-claim')),
+      );
+      expect(claim.onPressed, isNull, reason: 'no se puede vincular nada');
+    });
+
+    testWidgets('la docente elige el sensor de la lista y se vincula', (
+      tester,
+    ) async {
+      final repo = _FakeEnvironment()
+        ..available = [
+          AvailableSensor(
+            bridgeUid: 'puente1',
+            label: 'Computadora del aula',
+            announcedAt: DateTime(2026, 12, 3, 9, 30),
+          ),
+        ];
+      await pumpSection(tester, repo);
+      await tester.tap(find.byKey(const Key('sensor-add')));
+      await tester.pumpAndSettle();
+      expect(find.text('Computadora del aula'), findsOneWidget);
+      expect(find.text('Conectado a las 09:30'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('sensor-option-puente1')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('sensor-claim')));
+      await tester.pumpAndSettle();
+      expect(repo.claimed?.bridgeUid, 'puente1');
+      expect(repo.claimedName, 'Sensor de 1.º A');
     });
   });
 

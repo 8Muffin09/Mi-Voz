@@ -3,7 +3,7 @@
 //
 //   node puente.mjs puertos                 lista los puertos serie
 //   node puente.mjs registrar               crea la cuenta del puente (una vez)
-//   node puente.mjs emparejar               muestra un código para la docente
+//   node puente.mjs emparejar               se anuncia y espera a que la docente lo elija
 //   node puente.mjs ejecutar                lee el Arduino y publica
 //   node puente.mjs ejecutar --simular      datos DE PRUEBA (marcados así)
 //   node puente.mjs probar [--puerto COM6]  prueba el Arduino sin Firebase
@@ -128,21 +128,32 @@ async function register(cfg, log) {
   log.info(`Sesión guardada en ${path.basename(credentialsFile)}.`);
 }
 
+/** Mensaje para la docente mientras el puente espera ser elegido. */
+const announceHelp = (label) =>
+  `Sensor disponible como "${label}". En Mi Voz: Clases → (tu clase) → `
+  + 'Vincular sensor y elige este nombre en la lista.';
+
 async function pair(cfg, log) {
   const client = sessionClient(cfg, log);
-  const code = await client.createPairing(cfg.label);
-  saveCredentials(client);
-  console.log('\n  Código para vincular el sensor: ' + code.slice(0, 4) + '-' + code.slice(4));
-  console.log('  En Mi Voz: Clases → (tu clase) → Vincular sensor. Vence en 30 minutos.\n');
-  for (let i = 0; i < 60; i++) {
-    await sleep(30000);
+  const existing = await client.findAssignment();
+  if (existing) {
+    log.info(`Este puente ya está vinculado ("${existing.name}"). Ejecuta "ejecutar".`);
+    return;
+  }
+  for (let i = 0; i < 120; i++) {
+    if (i % 10 === 0) {
+      await client.announce(cfg.label);
+      saveCredentials(client);
+      if (i === 0) log.info(announceHelp(cfg.label));
+    }
+    await sleep(15000);
     const device = await client.findAssignment().catch(() => null);
     if (device) {
-      log.info(`Sensor asignado a la clase (${device.name}). Ya puedes ejecutar.`);
+      log.info(`Sensor vinculado ("${device.name}"). Ya puedes ejecutar.`);
       return;
     }
   }
-  log.warn('El código venció sin asignarse. Genera otro con "emparejar".');
+  log.warn('Nadie eligió el sensor en 30 minutos. Ejecuta "emparejar" de nuevo.');
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -295,6 +306,7 @@ async function run(cfg, log) {
   state.onDisconnect = () => light.onDisconnect();
   let device = null;
   let lastProblem = '';
+  let lastAnnounce = 0;
   let backoffMs = 0;
   let nextPurge = 0;
 
@@ -311,7 +323,12 @@ async function run(cfg, log) {
       if (!d) {
         if (device) log.warn('El sensor fue desvinculado de la clase. Se deja de publicar.');
         device = null;
-        problem('Sensor sin asignar: ejecuta "emparejar" y pide a la docente que lo vincule.');
+        problem(announceHelp(cfg.label));
+        // Sin clase: anunciarse como disponible (se renueva cada 5 min).
+        if (Date.now() - lastAnnounce > 5 * 60 * 1000) {
+          await client.announce(cfg.label);
+          lastAnnounce = Date.now();
+        }
       } else if (!d.enabled) {
         device = null;
         problem('El sensor está desactivado en Mi Voz.');
