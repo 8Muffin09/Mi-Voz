@@ -3,7 +3,7 @@
   "apiKey": "AIzaSyCszuJzOkjbaRTva5h5kerwtQdQzcHXMog",
   "databaseId": "mivoz",
   "puerto": "auto",
-  "baudios": 115200,
+  "baudios": "auto",
   "intervaloPublicacionSegundos": 60,
   "sonidoEscalaCompleta": 600,
   "retencionDias": 7,

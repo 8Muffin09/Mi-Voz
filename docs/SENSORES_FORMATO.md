@@ -31,6 +31,18 @@ convierte a un **indicador relativo 0–100** con `sonidoEscalaCompleta`
 (por defecto 600 cuentas = 100). **No son decibeles**: no hay un
 procedimiento de calibración validado. El firmware no graba ni envía audio.
 
+### Formato alternativo: firmware JSON del equipo (9600 baudios)
+
+```
+{"temperatura":28.00,"humedad":62.80,"sonido":33,"sonidoBruto":14,"sector1":0,…,"sector6":0}
+```
+
+`temperatura`/`humedad` pueden ser `null` (sin lectura del DHT22); `sonido`
+es la amplitud pico a pico en cuentas del ADC (se usa como promedio y
+máximo); `sonidoBruto` se ignora; `sectorN` es el brillo PWM 0–255 de cada
+sector de LED y sirve como confirmación de la luz. Comando de luz:
+`<sector>,<0–255>` por línea. Mismas validaciones de rango que `MV1`.
+
 ## 2. Resumen por ventana (puente → Firestore)
 
 El puente no envía cada muestra. Cada `intervaloPublicacionSegundos`

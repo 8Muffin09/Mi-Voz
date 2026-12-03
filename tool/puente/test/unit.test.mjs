@@ -163,3 +163,37 @@ test('iluminación: comando, confirmación y sincronización', async () => {
   assert.equal(s.commandToSend(), 'LUZ;60;30;0\n');
   assert.deepEqual(s.toReport(), [0, 0, 0], 'informa que quedó apagado');
 });
+
+test('firmware JSON del equipo: lecturas, sectores y comandos', async () => {
+  const { parseJsonLine, jsonLightCommand } = await import('../lib/protocol.mjs');
+  const real = '{"temperatura":28.00,"humedad":62.80,"sonido":33,"sonidoBruto":14,'
+    + '"sector1":255,"sector2":255,"sector3":0,"sector4":0,"sector5":128,"sector6":128}';
+  const r = parseJsonLine(real, 7);
+  assert.equal(r.result.ok, true);
+  assert.deepEqual(r.result.sample, {
+    seq: 7, temperatureC: 28, humidityPct: 62.8, soundAvgPP: 33, soundMaxPP: 33,
+  });
+  assert.equal(r.sectors, 6);
+  assert.deepEqual(r.lights, [100, 0, 50]);
+  // Sectores de una zona distintos: la zona no está confirmada.
+  assert.equal(parseJsonLine(real.replace('"sector2":255', '"sector2":10'), 0).lights, null);
+  // DHT sin lectura (null) y valores imposibles: sin inventar datos.
+  const sinDht = parseJsonLine('{"temperatura":null,"humedad":null,"sonido":20}', 0);
+  assert.equal(sinDht.result.sample.temperatureC, null);
+  assert.equal(parseJsonLine('{"temperatura":150,"humedad":-2,"sonido":5000}', 0).result.ok, false);
+  assert.equal(parseJsonLine('{roto', 0).result.ok, false);
+  assert.equal(parseJsonLine('MV1;1;2;3;4;5', 0), null);
+  // 3 sectores (versión anterior del firmware): zona = sector.
+  assert.deepEqual(
+    parseJsonLine('{"temperatura":20,"humedad":40,"sonido":3,"sector1":0,"sector2":255,"sector3":26}', 0).lights,
+    [0, 100, 10],
+  );
+  assert.equal(jsonLightCommand([100, 0, 50]), '1,255\n2,255\n3,0\n4,0\n5,128\n6,128\n');
+  assert.equal(jsonLightCommand([100, 0, 50], 3), '1,255\n2,0\n3,128\n');
+  assert.equal(jsonLightCommand([101, 0, 0]), null);
+  // Ida y vuelta 0–100 % ↔ 0–255 sin pérdidas.
+  for (let p = 0; p <= 100; p++) {
+    const v = Math.round((p * 255) / 100);
+    assert.equal(Math.round((v * 100) / 255), p);
+  }
+});

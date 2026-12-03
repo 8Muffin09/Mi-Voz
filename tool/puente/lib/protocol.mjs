@@ -91,3 +91,78 @@ export function parseLightAck(raw) {
 
 export const sameLevels = (a, b) =>
   validLightLevels(a) && validLightLevels(b) && a.every((v, i) => v === b[i]);
+
+// ------------------------------------------------- formato JSON (equipo)
+//
+// Firmware alternativo del equipo (9600 baudios), una línea cada ~2 s:
+//   {"temperatura":28.0,"humedad":62.8,"sonido":33,"sonidoBruto":14,
+//    "sector1":0, ... "sector6":0}
+// Luz: comando "<sector>,<0-255>" por línea. Con 6 sectores, cada zona de
+// la app son dos sectores: zona 1 = 1+2, zona 2 = 3+4, zona 3 = 5+6. Con 3
+// sectores, zona = sector. El brillo de cada sector en la línea sirve de
+// confirmación.
+
+const pctToPwm = (p) => Math.round((p * 255) / 100);
+const pwmToPct = (v) => Math.round((v * 100) / 255);
+
+/**
+ * Interpreta una línea JSON. Devuelve `null` si no es de este formato, o
+ * `{ result, lights, sectors }`: `result` como parseLine (con secuencia
+ * asignada por el puente), `lights` = niveles 0–100 por zona confirmados (o
+ * null) y `sectors` = cuántos sectores de luz tiene el firmware.
+ */
+export function parseJsonLine(raw, seq) {
+  const line = String(raw ?? '').trim();
+  if (!line.startsWith('{')) return null;
+  let d;
+  try {
+    d = JSON.parse(line);
+  } catch {
+    return { result: { ok: false, reason: 'JSON inválido' }, lights: null, sectors: 0 };
+  }
+  if (typeof d !== 'object' || d === null || !('temperatura' in d || 'sonido' in d)) {
+    return { result: { ok: false, reason: 'JSON sin mediciones' }, lights: null, sectors: 0 };
+  }
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  let temperatureC = n(d.temperatura);
+  let humidityPct = n(d.humedad);
+  let sound = n(d.sonido);
+  if (temperatureC !== null && (temperatureC < LIMITS.tempMin || temperatureC > LIMITS.tempMax)) temperatureC = null;
+  if (humidityPct !== null && (humidityPct < LIMITS.humMin || humidityPct > LIMITS.humMax)) humidityPct = null;
+  if (sound !== null && !(Number.isInteger(sound) && sound >= 0 && sound <= LIMITS.adcMax)) sound = null;
+  const result = temperatureC === null && humidityPct === null && sound === null
+    ? { ok: false, reason: 'sin valores válidos' }
+    : {
+      ok: true,
+      // El firmware mide un solo pico a pico por línea: promedio = máximo.
+      sample: { seq, temperatureC, humidityPct, soundAvgPP: sound, soundMaxPP: sound },
+    };
+
+  const pwm = [];
+  for (let i = 1; i <= 6 && `sector${i}` in d; i++) pwm.push(n(d[`sector${i}`]));
+  const sectors = pwm.length;
+  let lights = null;
+  const okPwm = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
+  if (sectors === 6 && pwm.every(okPwm)) {
+    // Una zona solo está confirmada si sus dos sectores coinciden.
+    const z = [0, 2, 4].map((i) => (pwm[i] === pwm[i + 1] ? pwmToPct(pwm[i]) : null));
+    lights = z.every((v) => v !== null) ? z : null;
+  } else if (sectors === 3 && pwm.every(okPwm)) {
+    lights = pwm.map(pwmToPct);
+  }
+  return { result, lights, sectors };
+}
+
+/** Comandos "<sector>,<0-255>" para el firmware JSON, o `null`. */
+export function jsonLightCommand(levels, sectors = 6) {
+  if (!validLightLevels(levels)) return null;
+  const lines = [];
+  if (sectors === 3) {
+    levels.forEach((p, z) => lines.push(`${z + 1},${pctToPwm(p)}`));
+  } else {
+    levels.forEach((p, z) => {
+      lines.push(`${2 * z + 1},${pctToPwm(p)}`, `${2 * z + 2},${pctToPwm(p)}`);
+    });
+  }
+  return lines.join('\n') + '\n';
+}

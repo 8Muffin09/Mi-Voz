@@ -59,7 +59,22 @@ son una **maqueta** de la iluminación del aula: no controlan luces reales.
 - Si un comando se pierde (p. ej. llega justo mientras se lee el DHT22), no
   hay `LUZOK` y el puente lo repite a los 3 s.
 
-## 3. Cargar el firmware
+## 2b. Firmware que ya tiene el Arduino del equipo
+
+El Arduino del equipo tiene cargado un firmware propio (JSON a 9600
+baudios, 6 sectores de LED). **El puente también lo entiende**: no es
+obligatorio cambiarlo. Diferencias con el firmware de Mi Voz: no envía
+número de secuencia, mide un solo pico de sonido cada 2 s y confirma la luz
+con la siguiente línea de mediciones (hasta 2 s). Ver
+`docs/PUENTE_SENSORES.md`.
+
+Comprobado el 03/12/2026 con `node puente.mjs probar` en esta computadora
+(Uno compatible con CH340, COM6): lecturas de temperatura, humedad y sonido
+recibidas, y las tres zonas de luz confirmadas por el Arduino (100/0/0,
+0/100/0, 0/0/100, 50/50/50 y apagado). Que los LED se vean encendidos lo
+debe confirmar una persona mirando la placa.
+
+## 3. Cargar el firmware (opcional, para usar el de Mi Voz)
 
 1. Arduino IDE 2 → *Herramientas → Gestor de bibliotecas* → instalar
    **DHT sensor library** (Adafruit) y aceptar **Adafruit Unified Sensor**.

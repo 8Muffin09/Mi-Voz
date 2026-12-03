@@ -22,7 +22,7 @@ biblioteca `serialport`. No requiere Python.
 |---|---|---|
 | `projectId`, `apiKey`, `databaseId` | proyecto `mi-voz-fc416`, base `mivoz` (identificadores públicos de cliente) | ya escritos |
 | `puerto` | `"auto"` o el puerto, p. ej. `"COM5"` | `auto` |
-| `baudios` | debe coincidir con el firmware | 115200 |
+| `baudios` | `"auto"` (prueba 9600 y 115200) o un valor fijo | `auto` |
 | `intervaloPublicacionSegundos` | cada cuánto publicar (mín. 30) | 60 |
 | `sonidoEscalaCompleta` | cuentas del ADC que equivalen a 100 | 600 |
 | `retencionDias` | días de historial (1–30) | 7 |
@@ -31,6 +31,27 @@ biblioteca `serialport`. No requiere Python.
 
 `node puente.mjs puertos` lista los puertos serie para elegir el del
 Arduino.
+
+**Probar el Arduino sin Firebase:** `node puente.mjs probar` (o
+`node puente.mjs probar --puerto COM6`). Muestra lecturas, detecta qué
+firmware tiene cargado y prueba las tres zonas de luz, indicando si el
+Arduino confirmó cada cambio. No publica nada.
+
+Si Windows no muestra ningún puerto COM con una placa compatible (chip
+CH340), falta el controlador **CH341SER** del fabricante (WCH).
+
+### Firmware compatible
+
+El puente entiende dos formatos y los detecta solo:
+
+| Firmware | Velocidad | Mediciones | Luz |
+|---|---|---|---|
+| Mi Voz (`hardware/arduino/mi_voz_sensores`) | 115200 | `MV1;…` | `LUZ;z1;z2;z3` → `LUZOK;…` |
+| Del equipo (JSON) | 9600 | `{"temperatura":…,"humedad":…,"sonido":…,"sector1":…}` | `sector,0–255` por línea; confirma con `sectorN` en la línea siguiente |
+
+Con el firmware JSON de 6 sectores, cada zona de la app son dos sectores
+(zona 1 = sectores 1 y 2, zona 2 = 3 y 4, zona 3 = 5 y 6). Mide un solo pico
+a pico de sonido por línea, así que el promedio y el máximo coinciden.
 
 ## 2. Cuenta del puente (una vez)
 

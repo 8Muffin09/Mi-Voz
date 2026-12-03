@@ -6,6 +6,7 @@
 //   node puente.mjs emparejar               muestra un código para la docente
 //   node puente.mjs ejecutar                lee el Arduino y publica
 //   node puente.mjs ejecutar --simular      datos DE PRUEBA (marcados así)
+//   node puente.mjs probar [--puerto COM6]  prueba el Arduino sin Firebase
 //
 // Configuración: config.json (ver config.example.json). La sesión del
 // puente se guarda en credenciales.json (no se sube al repositorio). Ver
@@ -21,7 +22,9 @@ import {
 } from './lib/firebase.mjs';
 import { createLogger } from './lib/log.mjs';
 import { LightSync } from './lib/lighting.mjs';
-import { parseLightAck, parseLine } from './lib/protocol.mjs';
+import {
+  jsonLightCommand, lightCommand, parseJsonLine, parseLightAck, parseLine,
+} from './lib/protocol.mjs';
 import { PendingQueue } from './lib/queue.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,7 +51,9 @@ function loadConfig() {
     apiKey: cfg.apiKey,
     databaseId: cfg.databaseId ?? 'mivoz',
     port: cfg.puerto ?? 'auto',
-    baudRate: cfg.baudios ?? 115200,
+    // "auto": empieza en 9600 y prueba 115200 si no reconoce los datos.
+    baudRate: cfg.baudios === 'auto' || cfg.baudios == null ? 9600 : cfg.baudios,
+    autoBaud: cfg.baudios === 'auto' || cfg.baudios == null,
     publishIntervalS: Math.max(30, cfg.intervaloPublicacionSegundos ?? 60),
     soundFullScale: cfg.sonidoEscalaCompleta ?? 600,
     retentionDays: Math.min(30, Math.max(1, cfg.retencionDias ?? 7)),
@@ -157,13 +162,24 @@ async function openSerial(cfg, log, onLine, state) {
         if (!arduino) throw new Error('no se encontró un Arduino conectado');
         portPath = arduino.path;
       }
-      const port = new SerialPort({ path: portPath, baudRate: cfg.baudRate, autoOpen: false });
+      const baudRate = state.baudRate ?? cfg.baudRate;
+      const port = new SerialPort({ path: portPath, baudRate, autoOpen: false });
       await new Promise((ok, fail) => port.open((e) => (e ? fail(e) : ok())));
       state.connected = true;
       state.port = port;
-      log.info(`Arduino conectado en ${portPath}.`);
+      state.recognized = false;
+      log.info(`Arduino conectado en ${portPath} (${baudRate} baudios).`);
       const parser = port.pipe(new ReadlineParser({ delimiter: '\n' }));
       parser.on('data', onLine);
+      // Sin líneas reconocibles en 10 s: probar la otra velocidad.
+      const probe = setTimeout(() => {
+        if (!state.recognized && cfg.autoBaud) {
+          state.baudRate = baudRate === 9600 ? 115200 : 9600;
+          log.warn(`No se reconocen datos a ${baudRate} baudios; se prueba ${state.baudRate}.`);
+          port.close(() => {});
+        }
+      }, 10000);
+      port.on('close', () => clearTimeout(probe));
       await new Promise((done) => {
         port.on('close', done);
         port.on('error', done);
@@ -183,6 +199,86 @@ async function openSerial(cfg, log, onLine, state) {
   }
 }
 
+/**
+ * Diagnóstico sin Firebase: detecta el Arduino, muestra lecturas y prueba
+ * la iluminación por zonas. No publica nada.
+ */
+async function probeHardware() {
+  const { SerialPort } = await import('serialport');
+  const { ReadlineParser } = await import('@serialport/parser-readline');
+  let portPath = option('puerto', 'auto');
+  if (portPath === 'auto') {
+    const ports = await SerialPort.list();
+    const arduino = ports.find((p) =>
+      ['2341', '2a03', '1a86', '0403'].includes((p.vendorId ?? '').toLowerCase())
+      || /arduino|wch|ch340|ftdi/i.test(p.manufacturer ?? ''));
+    if (!arduino) {
+      console.log('No se encontró un Arduino. Revisa el cable y el controlador (CH340).');
+      process.exitCode = 1;
+      return;
+    }
+    portPath = arduino.path;
+  }
+  const say = (s) => console.log(s);
+  for (const baudRate of [9600, 115200]) {
+    say(`\nProbando ${portPath} a ${baudRate} baudios…`);
+    const port = new SerialPort({ path: portPath, baudRate });
+    const parser = port.pipe(new ReadlineParser({ delimiter: '\n' }));
+    let dialect = null;
+    let sectors = 6;
+    let lights = null;
+    let seq = 0;
+    parser.on('data', (line) => {
+      const ack = parseLightAck(line);
+      if (ack) {
+        dialect = 'mv1';
+        lights = ack;
+        return;
+      }
+      const json = parseJsonLine(line, seq++);
+      const r = json ? json.result : parseLine(line);
+      if (json) {
+        dialect = 'json';
+        sectors = json.sectors || sectors;
+        if (json.lights) lights = json.lights;
+      } else if (r.ok) {
+        dialect = 'mv1';
+      }
+      if (r.ok) {
+        const s = r.sample;
+        say(`  Lectura: ${s.temperatureC ?? 'sin dato'} °C · ${s.humidityPct ?? 'sin dato'} % · `
+          + `sonido ${s.soundAvgPP ?? 'sin dato'} (cuentas, relativo)`);
+      }
+    });
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // El Uno se reinicia al abrir el puerto.
+    await wait(7000);
+    if (!dialect) {
+      say('  Sin datos reconocibles a esta velocidad.');
+      await new Promise((r) => port.close(r));
+      continue;
+    }
+    say(`  Firmware: ${dialect === 'json' ? `JSON del equipo (${sectors} sectores)` : 'Mi Voz (MV1)'}.`);
+    const send = (levels) => port.write(dialect === 'json'
+      ? jsonLightCommand(levels, sectors) : lightCommand(levels));
+    const sameAs = (levels) => Array.isArray(lights) && lights.every((v, i) => v === levels[i]);
+    for (const levels of [[100, 0, 0], [0, 100, 0], [0, 0, 100], [50, 50, 50], [0, 0, 0]]) {
+      send(levels);
+      let ok = false;
+      for (let i = 0; i < 20 && !ok; i++) {
+        await wait(250);
+        ok = sameAs(levels);
+      }
+      say(`  Luz ${levels.join(' / ')} %: ${ok ? 'confirmada por el Arduino' : 'SIN confirmación'}.`);
+      await wait(1500);
+    }
+    await new Promise((r) => port.close(r));
+    return;
+  }
+  say('\nNo se reconoció el firmware a 9600 ni a 115200 baudios.');
+  process.exitCode = 1;
+}
+
 async function run(cfg, log) {
   const simulate = flag('simular');
   const client = sessionClient(cfg, log);
@@ -190,6 +286,12 @@ async function run(cfg, log) {
   const agg = new WindowAggregator({ soundFullScale: cfg.soundFullScale });
   const state = { connected: false, warned: false, port: null };
   const light = new LightSync();
+  // Formato del firmware: 'mv1' (proyecto) o 'json' (equipo); se detecta.
+  let dialect = 'mv1';
+  let sectors = 6;
+  let jsonSeq = 0;
+  const format = (levels) => (dialect === 'json'
+    ? jsonLightCommand(levels, sectors) : lightCommand(levels));
   state.onDisconnect = () => light.onDisconnect();
   let device = null;
   let lastProblem = '';
@@ -228,12 +330,12 @@ async function run(cfg, log) {
   // Iluminación: envía al Arduino lo que pidió la docente e informa a la
   // app lo que el Arduino confirmó.
   async function syncLight() {
-    const cmd = light.commandToSend();
+    const cmd = light.commandToSend(format);
     if (cmd && state.port) {
       state.port.write(cmd);
-      log.info(`Iluminación enviada al Arduino: ${cmd.trim()}`);
+      log.info(`Iluminación enviada al Arduino: ${cmd.trim().split('\n').join(' | ')}`);
     } else if (cmd && simulate) {
-      light.onAck(parseLightAck(cmd.replace('LUZ;', 'LUZOK;')));
+      light.onAck(light.requested);
     }
     const applied = light.toReport();
     if (applied && device) {
@@ -250,11 +352,31 @@ async function run(cfg, log) {
   function onSerialLine(line) {
     const ack = parseLightAck(line);
     if (ack) {
+      state.recognized = true;
       light.onAck(ack);
       syncLight();
       return;
     }
-    agg.add(parseLine(line));
+    const json = parseJsonLine(line, jsonSeq);
+    if (json) {
+      jsonSeq += 1;
+      if (dialect !== 'json') log.info('Firmware con formato JSON detectado.');
+      dialect = 'json';
+      if (json.sectors) sectors = json.sectors;
+      if (json.result.ok) state.recognized = true;
+      agg.add(json.result);
+      if (json.lights) {
+        light.onAck(json.lights);
+        syncLight();
+      }
+      return;
+    }
+    const r = parseLine(line);
+    if (r.ok) {
+      state.recognized = true;
+      dialect = 'mv1';
+    }
+    agg.add(r);
   }
 
   await refreshAssignment();
@@ -336,10 +458,11 @@ async function run(cfg, log) {
 
 async function main() {
   if (command === 'ayuda' || flag('help')) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 12).join('\n'));
+    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 13).join('\n'));
     return;
   }
   if (command === 'puertos') return listPorts();
+  if (command === 'probar') return probeHardware();
   const cfg = loadConfig();
   const log = createLogger(path.join(dataDir, 'puente.log'));
   if (command === 'registrar') return register(cfg, log);

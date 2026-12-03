@@ -36,12 +36,15 @@ export class LightSync {
     this.lastSent = -Infinity;
   }
 
-  /** Línea a escribir en el puerto serie ahora, o `null`. */
-  commandToSend() {
+  /**
+   * Texto a escribir en el puerto serie ahora, o `null`. [format] convierte
+   * los niveles al formato del firmware conectado.
+   */
+  commandToSend(format = lightCommand) {
     if (!this.requested || sameLevels(this.requested, this.acked)) return null;
     if (this.now() - this.lastSent < this.resendMs) return null;
     this.lastSent = this.now();
-    return lightCommand(this.requested);
+    return format(this.requested);
   }
 
   /** Niveles que hay que informar a la app, o `null`. */
