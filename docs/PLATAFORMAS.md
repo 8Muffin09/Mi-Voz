@@ -8,7 +8,7 @@ no se ha podido compilar o probar.
 
 | Componente | Compilado | Probado | Pendiente |
 |---|---|---|---|
-| Android (APK 1.0.3) | Sí (`tool/publicar_apk.ps1`) | Pruebas de Dart (230) y, en entregas anteriores, emulador Android | Teléfonos físicos con la nube real (guion F) |
+| Android (APK 1.0.4) | Sí (`tool/publicar_apk.ps1`) | Pruebas de Dart (232) y, en entregas anteriores, emulador Android | Teléfonos físicos con la nube real (guion F) |
 | Web (`build/web`) | Sí | No se probó en navegador en esta entrega | Revisar en navegador tras desplegar Hosting |
 | iOS | No (requiere Mac con Xcode) | No | Todo |
 | Windows (escritorio) | No en esta entrega | No | Compilar con Visual Studio C++; nube solo para desarrollo según Firebase |

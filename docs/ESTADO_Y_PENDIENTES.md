@@ -43,7 +43,7 @@ dispositivos.
 |---|---|
 | Firmware | Compilarlo y cargarlo en el Uno con el Arduino IDE y hacer las comprobaciones H1–H8 (`docs/HARDWARE.md`). No se pudo compilar aquí |
 | Reglas e índices de esta entrega en producción | Revisarlos y ejecutar el comando de `docs/PUBLICACION.md` |
-| Versión 1.0.3 descargable | Revisar y publicar el release en GitHub (comandos en `docs/PUBLICACION.md`) |
+| Versión 1.0.4 descargable | Revisar y publicar el release en GitHub (comandos en `docs/PUBLICACION.md`) |
 | Presupuesto | Precios reales de los componentes (`docs/PRESUPUESTO.md`) |
 | Fotos (Storage) | Requiere Blaze y comprobar las reglas con base `mivoz` |
 | iOS | Mac con Xcode y cuenta de Apple |

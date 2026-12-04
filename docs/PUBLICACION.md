@@ -39,9 +39,9 @@ Después comprueba que subir una foto de perfil funciona. Si falla, es la
 limitación de las reglas de Storage con bases con nombre (ver
 `docs/REGLAS_Y_PERMISOS.md`).
 
-## 3. APK 1.0.3
+## 3. APK 1.0.4
 
-Ya compilado con `tool/publicar_apk.ps1` (versión `1.0.3+4`, mismo
+Ya compilado con `tool/publicar_apk.ps1` (versión `1.0.4+5`, mismo
 `applicationId`). **Firma:** no existe `android/key.properties`, así que se
 firmó con la clave de depuración de esta computadora
 (`%USERPROFILE%\.android\debug.keystore`), como las versiones anteriores
@@ -63,12 +63,12 @@ powershell -ExecutionPolicy Bypass -File tool\publicar_apk.ps1
 Con la CLI de GitHub (`gh`):
 
 ```powershell
-git tag v1.0.3
-git push origin v1.0.3
-gh release create v1.0.3 build\release\mi-voz-arm64.apk build\release\mi-voz.apk build\release\SHA256SUMS.txt --title "Mi Voz 1.0.3" --notes-file docs\CAMBIOS.md
+git tag v1.0.4
+git push origin v1.0.4
+gh release create v1.0.4 build\release\mi-voz-arm64.apk build\release\mi-voz.apk build\release\SHA256SUMS.txt --title "Mi Voz 1.0.4" --notes-file docs\CAMBIOS.md
 ```
 
-Sin `gh`: GitHub → Releases → *Draft a new release* → etiqueta `v1.0.3` →
+Sin `gh`: GitHub → Releases → *Draft a new release* → etiqueta `v1.0.4` →
 adjunta los tres archivos con esos nombres → *Publish release*.
 
 ## 5. Página de descarga (Hosting)
@@ -78,7 +78,7 @@ flutter build web --release
 firebase.cmd deploy --only hosting --project mi-voz-fc416
 ```
 
-`web/instalar.html` ya dice "Versión 1.0.3" y enlaza a
+`web/instalar.html` ya dice "Versión 1.0.4" y enlaza a
 `releases/latest/download/…`: publica el release (paso 4) **antes** de
 desplegar la página.
 

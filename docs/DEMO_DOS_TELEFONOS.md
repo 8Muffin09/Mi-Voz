@@ -5,7 +5,7 @@ requiere Blaze ni Cloud Functions. Sí requiere desplegar antes las reglas e
 índices de esta entrega (`docs/PUBLICACION.md`).
 
 Material: teléfono **A** (docente) y **B** (familia) con el mismo APK
-1.0.3; dos correos reales; para la parte de ambiente, una computadora con el
+1.0.4; dos correos reales; para la parte de ambiente, una computadora con el
 puente instalado (`docs/PUENTE_SENSORES.md`) y el Arduino Uno armado y con el
 firmware cargado (`docs/HARDWARE.md`). Usa nombres ficticios en capturas y videos. Anota cada
 resultado en la tabla F de `docs/PRUEBAS_Y_RESULTADOS.md`; no marques como

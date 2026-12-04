@@ -68,7 +68,7 @@ firebase.cmd emulators:exec --project demo-mivoz --only auth,firestore "node --t
 
 ## F. Guion de pruebas físicas (pendiente)
 
-Ejecutar con el APK 1.0.3, las reglas de esta entrega desplegadas
+Ejecutar con el APK 1.0.4, las reglas de esta entrega desplegadas
 (`docs/PUBLICACION.md`), dos teléfonos Android (A docente, B familia), la
 computadora del aula con el puente y el Arduino conectado. Anotar lo que se
 observa; no marcar como aprobado lo que no se vio. Usar nombres ficticios.

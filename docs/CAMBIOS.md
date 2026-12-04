@@ -1,8 +1,25 @@
 # Registro de cambios (para el informe final)
 
-## 1.0.3 (entrega final, rama `entrega-final`, 30/11/2026)
+## 1.0.4 (04/12/2026)
 
-Sin desplegar ni publicar: los comandos están en `docs/PUBLICACION.md`.
+Reglas de Firestore desplegadas el 04/12/2026. Requiere la app 1.0.4 y el
+programa puente actualizado (`tool/puente`) para vincular sensores nuevos.
+
+### Sensores e iluminación
+- Vincular sensor **sin código de 8 caracteres**: el puente se anuncia como
+  disponible y la docente lo elige de una lista (anuncios de < 30 min,
+  solo cuentas verificadas; el anuncio se consume al vincular).
+- El puente detecta solo la velocidad (9600 o 115200) y el formato del
+  firmware (MV1 o JSON del equipo); comando `probar` para revisar el
+  Arduino sin Firebase.
+
+### Desarrollo
+- `--dart-define=MIVOZ_EMULADORES=10.0.2.2` conecta la app de depuración a
+  los emuladores de Firebase de la computadora (no afecta a la versión de
+  publicación). `firebase/tests/demo_datos.mjs` crea una docente y una clase
+  ficticias en el emulador.
+
+## 1.0.3 (entrega final, rama `entrega-final`, 30/11/2026)
 
 ### Seguridad
 - `storage.rules` consulta la base `mivoz` en lugar de `(default)`.
@@ -12,16 +29,6 @@ Sin desplegar ni publicar: los comandos están en `docs/PUBLICACION.md`.
   quien administra la clase, publicación solo del puente asignado, lecturas
   validadas (rangos, campos, hora del servidor), lectura solo para docentes
   de la clase.
-
-- Vincular sensor **sin código de 8 caracteres**: el puente se anuncia como
-  disponible y la docente lo elige de una lista (anuncios de < 30 min,
-  solo cuentas verificadas; el anuncio se consume al vincular).
-
-### Desarrollo
-- `--dart-define=MIVOZ_EMULADORES=10.0.2.2` conecta la app de depuración a
-  los emuladores de Firebase de la computadora (no afecta a la versión de
-  publicación). `firebase/tests/demo_datos.mjs` crea una docente y una clase
-  ficticias en el emulador.
 
 ### Solicitudes y valoraciones
 - "Sin valoración" cuando el alumno no respondió; "Prefirió no responder"
